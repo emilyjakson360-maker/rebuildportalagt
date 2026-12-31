@@ -1,9 +1,10 @@
 import { useMemo } from "react";
 import {
   Bar,
-  BarChart,
+  ComposedChart,
   CartesianGrid,
   Cell,
+  Line,
   Pie,
   PieChart,
   ReferenceLine,
@@ -166,7 +167,7 @@ export function ProfitLossChart({
           aria-label="Invoice amount, cost including VAT, and net profit or loss by reporting date"
         >
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart
+            <ComposedChart
               data={trend}
               margin={{ top: 12, right: 4, bottom: 8, left: 0 }}
               barGap={4}
@@ -187,11 +188,21 @@ export function ProfitLossChart({
                 dy={8}
               />
               <YAxis
+                yAxisId="amount"
                 axisLine={false}
                 tickLine={false}
                 tick={{ fill: "var(--muted-foreground)", fontSize: 10 }}
                 tickFormatter={compactAmount}
                 width={50}
+              />
+              <YAxis
+                yAxisId="margin"
+                orientation="right"
+                axisLine={false}
+                tickLine={false}
+                tick={{ fill: "var(--primary)", fontSize: 10 }}
+                tickFormatter={formatPercent}
+                width={42}
               />
               <Tooltip
                 contentStyle={tooltipStyle}
@@ -237,8 +248,9 @@ export function ProfitLossChart({
                   );
                 }}
               />
-              <ReferenceLine y={0} stroke="var(--border)" />
+              <ReferenceLine yAxisId="amount" y={0} stroke="var(--border)" />
               <Bar
+                yAxisId="amount"
                 dataKey="invoice"
                 name="Invoice amount"
                 fill="var(--chart-1)"
@@ -247,6 +259,7 @@ export function ProfitLossChart({
                 isAnimationActive={false}
               />
               <Bar
+                yAxisId="amount"
                 dataKey="cost"
                 name="Cost including VAT"
                 fill="var(--chart-2)"
@@ -255,6 +268,7 @@ export function ProfitLossChart({
                 isAnimationActive={false}
               />
               <Bar
+                yAxisId="amount"
                 dataKey="profit"
                 name="Net profit / loss"
                 radius={[5, 5, 0, 0]}
@@ -268,7 +282,23 @@ export function ProfitLossChart({
                   />
                 ))}
               </Bar>
-            </BarChart>
+              <Line
+                yAxisId="margin"
+                dataKey="margin"
+                name="Net margin"
+                type="monotone"
+                stroke="var(--primary)"
+                strokeWidth={2.5}
+                dot={{
+                  r: 3,
+                  fill: "var(--card)",
+                  stroke: "var(--primary)",
+                  strokeWidth: 2,
+                }}
+                activeDot={{ r: 5, fill: "var(--primary)", stroke: "var(--card)", strokeWidth: 2 }}
+                isAnimationActive={false}
+              />
+            </ComposedChart>
           </ResponsiveContainer>
           {!hasValues && (
             <div className="absolute inset-0 flex items-center justify-center">
@@ -294,6 +324,10 @@ export function ProfitLossChart({
           <span className="flex items-center gap-2">
             <span className="h-2.5 w-2.5 rounded-sm bg-destructive" />
             Loss
+          </span>
+          <span className="flex items-center gap-2">
+            <span className="h-0.5 w-3 rounded-full bg-primary" />
+            Net margin
           </span>
         </div>
         {bestPeriod && (

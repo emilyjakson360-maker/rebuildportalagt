@@ -50,9 +50,17 @@ export const Route = createFileRoute("/profitloss")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { title: "Profit & Loss Analytics — AIN General Trading LLC" },
-      { name: "description", content: "Manage internal invoice-cost records and review monthly or All Time Profit & Loss analytics." },
+      {
+        name: "description",
+        content:
+          "Manage internal invoice-cost records and review monthly or All Time Profit & Loss analytics.",
+      },
       { property: "og:title", content: "Profit & Loss Analytics — AIN General Trading LLC" },
-      { property: "og:description", content: "Invoice-cost records, automatic 5% cost VAT, profit margins and historical analytics." },
+      {
+        property: "og:description",
+        content:
+          "Invoice-cost records, automatic 5% cost VAT, profit margins and historical analytics.",
+      },
     ],
   }),
   component: ProfitLossPage,
@@ -62,6 +70,7 @@ function ProfitLossPage() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: "/profitloss" });
   const selectedPeriod = search.month ?? currentMonthKey();
+  const periodLabel = selectedPeriod === "all" ? "All time" : formatMonth(selectedPeriod);
   const query = search.q ?? "";
   const { data: records = [], isLoading, isError, error } = useProfitLossRecords();
   const [editorOpen, setEditorOpen] = useState(false);
@@ -114,7 +123,12 @@ function ProfitLossPage() {
       <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-card lg:flex-row lg:items-end lg:justify-between">
         <div className="flex flex-wrap items-end gap-2">
           <div>
-            <label htmlFor="pl-period" className="mb-1.5 block text-xs font-medium text-muted-foreground">Reporting period</label>
+            <label
+              htmlFor="pl-period"
+              className="mb-1.5 block text-xs font-medium text-muted-foreground"
+            >
+              Reporting period
+            </label>
             <select
               id="pl-period"
               className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-sm"
@@ -130,37 +144,53 @@ function ProfitLossPage() {
           </div>
           {selectedPeriod !== "all" && (
             <div className="relative">
-              <label htmlFor="pl-month" className="mb-1.5 block text-xs font-medium text-muted-foreground">Month and year</label>
-              <CalendarDays className="pointer-events-none absolute bottom-2.5 left-3 h-4 w-4 text-muted-foreground" />
+              <label
+                htmlFor="pl-month"
+                className="mb-1.5 block text-xs font-medium text-muted-foreground"
+              >
+                Month and year
+              </label>
+              <CalendarDays className="pointer-events-none absolute bottom-2.5 left-3 h-4 w-4 text-primary" />
               <Input
                 id="pl-month"
                 type="month"
                 value={selectedPeriod}
                 onChange={(event) => {
                   if (event.target.value) {
-                    void navigate({ search: (previous) => ({ ...previous, month: event.target.value }) });
+                    void navigate({
+                      search: (previous) => ({ ...previous, month: event.target.value }),
+                    });
                   }
                 }}
-                className="w-44 pl-9"
+                className="w-44 pl-10 pr-3 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-80 dark:[&::-webkit-calendar-picker-indicator]:invert"
               />
             </div>
           )}
           {selectedPeriod !== currentMonthKey() && (
             <Button
               variant="outline"
-              onClick={() => void navigate({ search: (previous) => ({ ...previous, month: currentMonthKey() }) })}
+              onClick={() =>
+                void navigate({ search: (previous) => ({ ...previous, month: currentMonthKey() }) })
+              }
             >
               Current Month
             </Button>
           )}
         </div>
         <div className="relative w-full lg:max-w-sm">
-          <label htmlFor="pl-search" className="mb-1.5 block text-xs font-medium text-muted-foreground">Search records</label>
+          <label
+            htmlFor="pl-search"
+            className="mb-1.5 block text-xs font-medium text-muted-foreground"
+          >
+            Search records
+          </label>
           <Search className="pointer-events-none absolute bottom-2.5 left-3 h-4 w-4 text-muted-foreground" />
           <Input
             id="pl-search"
             value={query}
-            onChange={(event) => void navigate({ search: (previous) => ({ ...previous, q: event.target.value }) })}
+            onChange={(event) =>
+              void navigate({ search: (previous) => ({ ...previous, q: event.target.value }) })
+            }
             placeholder="Customer, invoice or PO number"
             className="pl-9"
           />
@@ -168,18 +198,27 @@ function ProfitLossPage() {
       </div>
 
       {isError ? (
-        <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
+        <div
+          role="alert"
+          className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive"
+        >
           {error instanceof Error ? error.message : "Profit & Loss records could not be loaded."}
         </div>
       ) : (
         <>
           <ProfitLossSummaryCards summary={summary} detailed />
           <Section
-            title={`Financial insights — ${formatMonth(selectedPeriod)}`}
-            action={<span className="text-xs text-muted-foreground">{periodRecords.length} record{periodRecords.length === 1 ? "" : "s"}</span>}
+            title={`Financial insights — ${periodLabel}`}
+            action={
+              <span className="text-xs text-muted-foreground">
+                {periodRecords.length} record{periodRecords.length === 1 ? "" : "s"}
+              </span>
+            }
           >
             {isLoading ? (
-              <div className="flex min-h-72 items-center justify-center text-sm text-muted-foreground">Loading financial analytics…</div>
+              <div className="flex min-h-72 items-center justify-center text-sm text-muted-foreground">
+                Loading financial analytics…
+              </div>
             ) : (
               <ProfitLossChart summary={summary} records={periodRecords} period={selectedPeriod} />
             )}
@@ -193,7 +232,8 @@ function ProfitLossPage() {
                   Saved Invoice Records
                 </h2>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Showing {visibleRecords.length} of {periodRecords.length} records for {formatMonth(selectedPeriod)}
+                  Showing {visibleRecords.length} of {periodRecords.length} records for{" "}
+                  {periodLabel}
                 </p>
               </div>
               <Button variant="outline" size="sm" onClick={openNew}>
@@ -201,9 +241,15 @@ function ProfitLossPage() {
               </Button>
             </div>
             {isLoading ? (
-              <div className="p-8 text-center text-sm text-muted-foreground">Loading saved records…</div>
+              <div className="p-8 text-center text-sm text-muted-foreground">
+                Loading saved records…
+              </div>
             ) : (
-              <ProfitLossRecordsTable records={visibleRecords} onEdit={openEdit} onDelete={setDeleting} />
+              <ProfitLossRecordsTable
+                records={visibleRecords}
+                onEdit={openEdit}
+                onDelete={setDeleting}
+              />
             )}
           </section>
         </>
@@ -211,12 +257,16 @@ function ProfitLossPage() {
 
       <ProfitLossRecordDialog open={editorOpen} onOpenChange={setEditorOpen} record={editing} />
 
-      <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && !deleteRecord.isPending && setDeleting(null)}>
+      <AlertDialog
+        open={deleting !== null}
+        onOpenChange={(open) => !open && !deleteRecord.isPending && setDeleting(null)}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this Profit & Loss record?</AlertDialogTitle>
             <AlertDialogDescription>
-              {deleting?.invoice_number} for {deleting?.customer_name} will be removed from all summaries and charts. This does not delete any existing tax invoice document.
+              {deleting?.invoice_number} for {deleting?.customer_name} will be removed from all
+              summaries and charts. This does not delete any existing tax invoice document.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
