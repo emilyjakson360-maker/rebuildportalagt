@@ -5,6 +5,7 @@ import {
   Receipt,
   LayoutDashboard,
   FolderOpen,
+  BookOpenText,
   Users,
   Settings,
   ShieldCheck,
@@ -21,6 +22,9 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
   useSidebar,
 } from "@/components/ui/sidebar";
 import logo from "@/assets/ain-logo.png.asset.json";
@@ -72,6 +76,21 @@ export function AppSidebar() {
                         <span>{item.title}</span>
                       </Link>
                     </SidebarMenuButton>
+                    {item.to === "/profitloss" && (
+                      <SidebarMenuSub>
+                        <SidebarMenuSubItem>
+                          <SidebarMenuSubButton
+                            asChild
+                            isActive={path.startsWith("/financial-records")}
+                          >
+                            <Link to="/financial-records" onClick={close}>
+                              <BookOpenText className="h-4 w-4" />
+                              <span>Financial Records</span>
+                            </Link>
+                          </SidebarMenuSubButton>
+                        </SidebarMenuSubItem>
+                      </SidebarMenuSub>
+                    )}
                   </SidebarMenuItem>
                 );
               })}

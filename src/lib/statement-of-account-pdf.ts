@@ -1,11 +1,18 @@
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
 import statementTemplateUrl from "@/assets/statement-of-account-template.pdf?url";
 import { formatMoney, formatLongDate } from "./calc";
-import { MAX_SOA_INVOICES, soaAmountInWords, totalOutstanding } from "./statement-of-account";
+import {
+  MAX_SOA_INVOICES,
+  populatedSoaInvoices,
+  soaAmountInWords,
+  totalOutstanding,
+} from "./statement-of-account";
 import type { StatementOfAccount } from "./statement-of-account";
 
 const ART_WIDTH = 1355;
 const ART_HEIGHT = 2278;
+const A4_WIDTH = 595.28;
+const A4_HEIGHT = 841.89;
 let templatePromise: Promise<Uint8Array> | null = null;
 
 function templateBytes(): Promise<Uint8Array> {
@@ -25,11 +32,15 @@ function templateBytes(): Promise<Uint8Array> {
 }
 
 export async function buildStatementOfAccountPdf(soa: StatementOfAccount): Promise<Uint8Array> {
-  const pdf = await PDFDocument.load(await templateBytes());
-  const page = pdf.getPages()[0];
-  if (!page) throw new Error("The Statement of Account template has no pages.");
-
+  const template = await PDFDocument.load(await templateBytes());
+  const templatePage = template.getPages()[0];
+  if (!templatePage) throw new Error("The Statement of Account template has no pages.");
+  const pdf = await PDFDocument.create();
+  const page = pdf.addPage([A4_WIDTH, A4_HEIGHT]);
+  const [background] = await pdf.embedPages([templatePage]);
+  if (!background) throw new Error("The Statement of Account template could not be embedded.");
   const { width, height } = page.getSize();
+  page.drawPage(background, { x: 0, y: 0, width, height });
   const scaleX = width / ART_WIDTH;
   const scaleY = height / ART_HEIGHT;
   const pxX = (value: number) => value * scaleX;
@@ -112,8 +123,11 @@ export async function buildStatementOfAccountPdf(soa: StatementOfAccount): Promi
   const headerHeight = 63;
   const rowHeight = 56.4;
   const totalHeight = 59;
-  const tableBottom = tableTop + headerHeight + MAX_SOA_INVOICES * rowHeight + totalHeight;
-  cover(33, tableTop, 1292, tableBottom - tableTop + 1);
+  const rows = populatedSoaInvoices(soa.invoices).slice(0, MAX_SOA_INVOICES);
+  const tableBottom = tableTop + headerHeight + rows.length * rowHeight + totalHeight;
+  const originalTableBottom =
+    tableTop + headerHeight + MAX_SOA_INVOICES * rowHeight + totalHeight;
+  cover(33, tableTop, 1292, originalTableBottom - tableTop + 1);
 
   const line = (x1: number, y1: number, x2: number, y2: number, strokeWidth = 2) => {
     page.drawLine({
@@ -158,28 +172,26 @@ export async function buildStatementOfAccountPdf(soa: StatementOfAccount): Promi
     line(x, tableTop, x, tableBottom);
   }
 
-  for (let index = 0; index < MAX_SOA_INVOICES; index += 1) {
+  for (let index = 0; index < rows.length; index += 1) {
     const top = tableTop + headerHeight + index * rowHeight;
-    const invoice = soa.invoices[index];
-    if (invoice) {
-      const baseline = top + 18;
-      tableText(String(index + 1), 0, baseline, columns[1]! - columns[0]!, regular, 24);
-      tableText(invoice.invoice_number.trim(), 1, baseline, columns[2]! - columns[1]!, regular, 23);
-      tableText(invoice.po_number.trim(), 2, baseline, columns[3]! - columns[2]!, regular, 23);
-      draw(
-        formatMoney(invoice.amount),
-        columns[3]! + 5,
-        baseline,
-        regular,
-        23,
-        columns[4]! - columns[3]! - 20,
-        "right",
-      );
-    }
+    const invoice = rows[index]!;
+    const baseline = top + 18;
+    tableText(String(index + 1), 0, baseline, columns[1]! - columns[0]!, regular, 24);
+    tableText(invoice.invoice_number.trim(), 1, baseline, columns[2]! - columns[1]!, regular, 23);
+    tableText(invoice.po_number.trim(), 2, baseline, columns[3]! - columns[2]!, regular, 23);
+    draw(
+      formatMoney(invoice.amount),
+      columns[3]! + 5,
+      baseline,
+      regular,
+      23,
+      columns[4]! - columns[3]! - 20,
+      "right",
+    );
     line(columns[0]!, top + rowHeight, columns[4]!, top + rowHeight);
   }
 
-  const totalTop = tableTop + headerHeight + MAX_SOA_INVOICES * rowHeight;
+  const totalTop = tableTop + headerHeight + rows.length * rowHeight;
   cover(columns[0]!, totalTop, columns[4]! - columns[0]!, totalHeight, yellow);
   line(columns[0]!, totalTop, columns[4]!, totalTop);
   line(columns[0]!, tableBottom, columns[4]!, tableBottom);

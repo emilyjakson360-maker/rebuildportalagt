@@ -5,21 +5,32 @@ type PdfJs = typeof import("pdfjs-dist");
 let pdfjsPromise: Promise<PdfJs> | null = null;
 export function loadPdfJs() {
   if (!pdfjsPromise) {
-    pdfjsPromise = Promise.all([import("pdfjs-dist"), import("pdfjs-dist/build/pdf.worker.min.mjs?url")]).then(
-      ([lib, worker]) => {
+    pdfjsPromise = Promise.all([
+      import("pdfjs-dist"),
+      import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
+    ])
+      .then(([lib, worker]) => {
         lib.GlobalWorkerOptions.workerSrc = (worker as { default: string }).default;
         return lib;
-      },
-    ).catch((error: unknown) => {
-      pdfjsPromise = null;
-      throw error;
-    });
+      })
+      .catch((error: unknown) => {
+        pdfjsPromise = null;
+        throw error;
+      });
   }
   return pdfjsPromise;
 }
 
 /** Renders the real generated PDF (not an HTML imitation) so the preview equals the download. */
-export function PdfPreview({ bytes, busy, error }: { bytes: Uint8Array | null; busy?: boolean; error?: string | null }) {
+export function PdfPreview({
+  bytes,
+  busy,
+  error,
+}: {
+  bytes: Uint8Array | null;
+  busy?: boolean;
+  error?: string | null;
+}) {
   const holder = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [pages, setPages] = useState(0);
@@ -39,7 +50,9 @@ export function PdfPreview({ bytes, busy, error }: { bytes: Uint8Array | null; b
       setFallbackUrl(null);
       return;
     }
-    const url = URL.createObjectURL(new Blob([bytes.slice() as BlobPart], { type: "application/pdf" }));
+    const url = URL.createObjectURL(
+      new Blob([bytes.slice() as BlobPart], { type: "application/pdf" }),
+    );
     setFallbackUrl(url);
     return () => URL.revokeObjectURL(url);
   }, [bytes]);
@@ -65,7 +78,8 @@ export function PdfPreview({ bytes, busy, error }: { bytes: Uint8Array | null; b
           canvas.style.width = `${width}px`;
           canvas.style.height = `${Math.floor(vp.height / dpr)}px`;
           canvas.className = "block bg-card shadow-page";
-          await page.render({ canvas, canvasContext: canvas.getContext("2d")!, viewport: vp }).promise;
+          await page.render({ canvas, canvasContext: canvas.getContext("2d")!, viewport: vp })
+            .promise;
           if (cancelled) return;
           canvases.push(canvas);
         }
@@ -94,12 +108,21 @@ export function PdfPreview({ bytes, busy, error }: { bytes: Uint8Array | null; b
           <Loader2 className="h-3 w-3 animate-spin" /> Updating preview
         </div>
       )}
-      {err && <p className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">Preview failed: {err}</p>}
-      <div data-pages className="flex flex-col gap-4" aria-label={pages ? `Document preview, ${pages} page(s)` : "Document preview"} />
+      {err && !fallbackUrl && (
+        <p className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+          Preview failed: {err}
+        </p>
+      )}
+      <div
+        data-pages
+        className="flex flex-col gap-4"
+        aria-label={pages ? `Document preview, ${pages} page(s)` : "Document preview"}
+      />
       {err && fallbackUrl && (
         <div className="mt-3 space-y-2">
           <p role="status" className="text-xs text-muted-foreground">
-            The canvas preview is unavailable; showing the generated PDF in the browser viewer.
+            The canvas preview could not render ({err}); showing the generated PDF in the browser
+            viewer.
           </p>
           <iframe
             src={fallbackUrl}
@@ -108,7 +131,9 @@ export function PdfPreview({ bytes, busy, error }: { bytes: Uint8Array | null; b
           />
         </div>
       )}
-      {!bytes && !err && <div className="aspect-[595/842] w-full animate-pulse rounded-sm bg-muted" />}
+      {!bytes && !err && (
+        <div className="aspect-[595/842] w-full animate-pulse rounded-sm bg-muted" />
+      )}
     </div>
   );
 }

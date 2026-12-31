@@ -6,6 +6,7 @@ import {
   blankSoa,
   deleteSoaDraft,
   listSoaDrafts,
+  populatedSoaInvoices,
   saveSoaDraft,
   soaAmountInWords,
   totalOutstanding,
@@ -16,6 +17,7 @@ import { buildStatementOfAccountPdf } from "./statement-of-account-pdf";
 describe("statement of account", () => {
   it("adds invoice balances and spells the AED total with fils", () => {
     const soa = blankSoa();
+    expect(populatedSoaInvoices(soa.invoices)).toEqual([]);
     soa.invoices = [
       { id: "one", invoice_number: "INV-001", po_number: "PO-01", amount: 12442.5 },
       { id: "two", invoice_number: "INV-002", po_number: "PO-02", amount: 10920 },
@@ -70,6 +72,8 @@ describe("statement of account", () => {
       const pdf = await PDFDocument.load(output);
 
       expect(pdf.getPages()).toHaveLength(1);
+      expect(pdf.getPage(0).getWidth()).toBeCloseTo(595.28, 2);
+      expect(pdf.getPage(0).getHeight()).toBeCloseTo(841.89, 2);
       expect(output.byteLength).toBeGreaterThan(source.byteLength);
     } finally {
       vi.stubGlobal("fetch", originalFetch);

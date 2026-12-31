@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AinControlAccessRouteImport } from './routes/ain-control-access'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as CustomersRouteImport } from './routes/customers'
+import { Route as FinancialRecordsRouteImport } from './routes/financial-records'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ProfitlossRouteImport } from './routes/profitloss'
 import { Route as SettingsRouteImport } from './routes/settings'
@@ -39,6 +40,11 @@ const AuthRoute = AuthRouteImport.update({
 const CustomersRoute = CustomersRouteImport.update({
   id: '/customers',
   path: '/customers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FinancialRecordsRoute = FinancialRecordsRouteImport.update({
+  id: '/financial-records',
+  path: '/financial-records',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -82,6 +88,7 @@ export interface FileRoutesByFullPath {
   '/ain-control-access': typeof AinControlAccessRoute
   '/auth': typeof AuthRoute
   '/customers': typeof CustomersRoute
+  '/financial-records': typeof FinancialRecordsRoute
   '/login': typeof LoginRoute
   '/profitloss': typeof ProfitlossRoute
   '/settings': typeof SettingsRoute
@@ -95,6 +102,7 @@ export interface FileRoutesByTo {
   '/ain-control-access': typeof AinControlAccessRoute
   '/auth': typeof AuthRoute
   '/customers': typeof CustomersRoute
+  '/financial-records': typeof FinancialRecordsRoute
   '/login': typeof LoginRoute
   '/profitloss': typeof ProfitlossRoute
   '/settings': typeof SettingsRoute
@@ -109,6 +117,7 @@ export interface FileRoutesById {
   '/ain-control-access': typeof AinControlAccessRoute
   '/auth': typeof AuthRoute
   '/customers': typeof CustomersRoute
+  '/financial-records': typeof FinancialRecordsRoute
   '/login': typeof LoginRoute
   '/profitloss': typeof ProfitlossRoute
   '/settings': typeof SettingsRoute
@@ -124,6 +133,7 @@ export interface FileRouteTypes {
     | '/ain-control-access'
     | '/auth'
     | '/customers'
+    | '/financial-records'
     | '/login'
     | '/profitloss'
     | '/settings'
@@ -137,6 +147,7 @@ export interface FileRouteTypes {
     | '/ain-control-access'
     | '/auth'
     | '/customers'
+    | '/financial-records'
     | '/login'
     | '/profitloss'
     | '/settings'
@@ -150,6 +161,7 @@ export interface FileRouteTypes {
     | '/ain-control-access'
     | '/auth'
     | '/customers'
+    | '/financial-records'
     | '/login'
     | '/profitloss'
     | '/settings'
@@ -164,6 +176,7 @@ export interface RootRouteChildren {
   AinControlAccessRoute: typeof AinControlAccessRoute
   AuthRoute: typeof AuthRoute
   CustomersRoute: typeof CustomersRoute
+  FinancialRecordsRoute: typeof FinancialRecordsRoute
   LoginRoute: typeof LoginRoute
   ProfitlossRoute: typeof ProfitlossRoute
   SettingsRoute: typeof SettingsRoute
@@ -201,6 +214,13 @@ declare module '@tanstack/react-router' {
       path: '/customers'
       fullPath: '/customers'
       preLoaderRoute: typeof CustomersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/financial-records': {
+      id: '/financial-records'
+      path: '/financial-records'
+      fullPath: '/financial-records'
+      preLoaderRoute: typeof FinancialRecordsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -260,6 +280,7 @@ const rootRouteChildren: RootRouteChildren = {
   AinControlAccessRoute: AinControlAccessRoute,
   AuthRoute: AuthRoute,
   CustomersRoute: CustomersRoute,
+  FinancialRecordsRoute: FinancialRecordsRoute,
   LoginRoute: LoginRoute,
   ProfitlossRoute: ProfitlossRoute,
   SettingsRoute: SettingsRoute,

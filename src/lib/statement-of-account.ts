@@ -54,6 +54,15 @@ export function totalOutstanding(invoices: readonly SoaInvoice[]): number {
   return round2(invoices.reduce((sum, invoice) => sum + invoice.amount, 0));
 }
 
+export function populatedSoaInvoices(invoices: readonly SoaInvoice[]): SoaInvoice[] {
+  return invoices.filter(
+    (invoice) =>
+      invoice.invoice_number.trim() !== "" ||
+      invoice.po_number.trim() !== "" ||
+      invoice.amount !== 0,
+  );
+}
+
 export function soaAmountInWords(amount: number, currency: string): string {
   const value = round2(Math.max(0, amount));
   const whole = Math.floor(value);
