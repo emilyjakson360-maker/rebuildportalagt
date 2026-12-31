@@ -88,8 +88,60 @@ export function AuthShell({ children }: { children: ReactNode }) {
 
 export function Splash() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-surface text-muted-foreground">
-      <Loader2 className="h-5 w-5 animate-spin" aria-label="Loading" />
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label="Loading AIN General Trading workspace"
+      className="splash-screen relative flex min-h-screen items-center justify-center overflow-hidden px-6 text-primary"
+    >
+      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+        <span
+          className="splash-particle left-[12%] top-[20%] h-2 w-2"
+          style={{ animationDelay: "-1s" }}
+        />
+        <span
+          className="splash-particle left-[23%] top-[73%] h-1.5 w-1.5"
+          style={{ animationDelay: "-4s" }}
+        />
+        <span
+          className="splash-particle left-[38%] top-[13%] h-1.5 w-1.5"
+          style={{ animationDelay: "-2s" }}
+        />
+        <span
+          className="splash-particle left-[76%] top-[19%] h-2 w-2"
+          style={{ animationDelay: "-5s" }}
+        />
+        <span
+          className="splash-particle left-[85%] top-[64%] h-1.5 w-1.5"
+          style={{ animationDelay: "-3s" }}
+        />
+        <span
+          className="splash-particle left-[64%] top-[82%] h-2 w-2"
+          style={{ animationDelay: "-6s" }}
+        />
+        <span
+          className="splash-particle left-[8%] top-[51%] h-1.5 w-1.5"
+          style={{ animationDelay: "-2.5s" }}
+        />
+      </div>
+      <div className="relative z-10 flex flex-col items-center text-center">
+        <div className="relative mb-7 flex h-48 w-48 items-center justify-center" aria-hidden>
+          <span className="absolute inset-0 rounded-full border border-white/55 shadow-[0_0_48px_oklch(1_0_0_/_0.45)]" />
+          <span className="splash-spinner absolute inset-0 rounded-full" />
+          <span className="absolute inset-3 rounded-full border border-primary/10" />
+          <span className="relative flex h-32 w-32 items-center justify-center overflow-hidden rounded-full bg-white/75 p-3 shadow-xl ring-1 ring-white/80 backdrop-blur-sm">
+            <img src={logo.url} alt="" className="w-full object-contain mix-blend-multiply" />
+          </span>
+        </div>
+        <h1 className="text-lg font-semibold tracking-wide text-primary">
+          Preparing your workspace
+        </h1>
+        <p className="mt-1 text-sm text-primary/75">AIN General Trading LLC · Documents Studio</p>
+        <div className="mt-5 flex items-center gap-2 text-xs font-medium text-primary/65">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+          Securely loading your documents and reports
+        </div>
+      </div>
     </div>
   );
 }

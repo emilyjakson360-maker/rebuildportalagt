@@ -124,8 +124,14 @@
   --sidebar-ring: oklch(0.85 0.165 85);
   --shadow-page: 0 1px 2px oklch(0.22 0.04 262 / 0.08), 0 8px 24px oklch(0.22 0.04 262 / 0.08);
   --shadow-card: 0 1px 2px oklch(0.22 0.04 262 / 0.05), 0 2px 8px -2px oklch(0.22 0.04 262 / 0.06);
-  --shadow-lift: 0 2px 4px oklch(0.22 0.04 262 / 0.06), 0 12px 28px -8px oklch(0.24 0.075 264 / 0.22);
-  --gradient-hero: radial-gradient(120% 140% at 100% 0%, oklch(0.36 0.1 263) 0%, oklch(0.26 0.08 264) 45%, oklch(0.2 0.06 265) 100%);
+  --shadow-lift:
+    0 2px 4px oklch(0.22 0.04 262 / 0.06), 0 12px 28px -8px oklch(0.24 0.075 264 / 0.22);
+  --gradient-hero: radial-gradient(
+    120% 140% at 100% 0%,
+    oklch(0.36 0.1 263) 0%,
+    oklch(0.26 0.08 264) 45%,
+    oklch(0.2 0.06 265) 100%
+  );
   --gradient-brand: linear-gradient(90deg, oklch(0.85 0.165 85), oklch(0.78 0.16 70));
 }
 
@@ -170,7 +176,12 @@
   --shadow-page: 0 8px 24px oklch(0 0 0 / 0.4);
   --shadow-card: 0 1px 2px oklch(0 0 0 / 0.3);
   --shadow-lift: 0 12px 28px -8px oklch(0 0 0 / 0.5);
-  --gradient-hero: radial-gradient(120% 140% at 100% 0%, oklch(0.3 0.08 263) 0%, oklch(0.2 0.05 264) 60%, oklch(0.15 0.03 265) 100%);
+  --gradient-hero: radial-gradient(
+    120% 140% at 100% 0%,
+    oklch(0.3 0.08 263) 0%,
+    oklch(0.2 0.05 264) 60%,
+    oklch(0.15 0.03 265) 100%
+  );
   --gradient-brand: linear-gradient(90deg, oklch(0.85 0.165 85), oklch(0.78 0.16 70));
 }
 
@@ -201,6 +212,58 @@
   }
 }
 
+.splash-screen {
+  background:
+    radial-gradient(
+      ellipse at 50% 44%,
+      oklch(1 0 0 / 0.72) 0%,
+      oklch(1 0 0 / 0.18) 30%,
+      transparent 66%
+    ),
+    linear-gradient(135deg, oklch(0.97 0.08 96), oklch(0.88 0.17 88) 54%, oklch(0.82 0.17 74));
+}
+
+.splash-particle {
+  position: absolute;
+  border-radius: 9999px;
+  background: radial-gradient(circle, oklch(1 0 0 / 0.95), oklch(0.99 0.1 90 / 0.28));
+  box-shadow: 0 0 16px oklch(0.99 0.13 90 / 0.55);
+  animation: splash-float 7s ease-in-out infinite;
+}
+
+.splash-spinner {
+  border: 4px solid oklch(1 0 0 / 0.45);
+  border-top-color: var(--primary);
+  border-right-color: oklch(0.31 0.09 263 / 0.35);
+  animation: splash-spin 1.8s linear infinite;
+  filter: drop-shadow(0 3px 8px oklch(0.31 0.09 263 / 0.15));
+}
+
+@keyframes splash-float {
+  0%,
+  100% {
+    opacity: 0.32;
+    transform: translate3d(0, 0, 0) scale(0.85);
+  }
+  50% {
+    opacity: 0.9;
+    transform: translate3d(12px, -20px, 0) scale(1.15);
+  }
+}
+
+@keyframes splash-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-particle,
+  .splash-spinner {
+    animation: none;
+  }
+}
+
 /* Navy hero band (dashboard) and the gold accent rule used under headers and section titles. */
 @utility bg-hero {
   background: var(--gradient-hero);
@@ -223,11 +286,50 @@
   }
 }
 
-:root { --google-background: #FFFFFF; --google-border: #747775; --google-text: #1F1F1F; }
-.dark { --google-background: #131314; --google-border: #8E918F; --google-text: #E3E3E3; }
-.google-signin { background: var(--google-background); border: 1px solid var(--google-border); color: var(--google-text); gap: 10px; padding-inline: 12px; font-size: 14px; }
+:root {
+  --google-background: #ffffff;
+  --google-border: #747775;
+  --google-text: #1f1f1f;
+}
+.dark {
+  --google-background: #131314;
+  --google-border: #8e918f;
+  --google-text: #e3e3e3;
+}
+.google-signin {
+  background: var(--google-background);
+  border: 1px solid var(--google-border);
+  color: var(--google-text);
+  gap: 10px;
+  padding-inline: 12px;
+  font-size: 14px;
+}
 
-.pdf-print-body { margin: 0; background: var(--background); }
-.pdf-print-page { display: block; width: 210mm; max-width: 100%; height: auto; break-after: page; }
-.pdf-print-page:last-child { break-after: auto; }
-@media print { @page { size: A4; margin: 0; } .pdf-print-body { margin: 0; } .pdf-print-page { width: 210mm; height: 297mm; max-width: none; } }
+.pdf-print-body {
+  margin: 0;
+  background: var(--background);
+}
+.pdf-print-page {
+  display: block;
+  width: 210mm;
+  max-width: 100%;
+  height: auto;
+  break-after: page;
+}
+.pdf-print-page:last-child {
+  break-after: auto;
+}
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+  .pdf-print-body {
+    margin: 0;
+  }
+  .pdf-print-page {
+    width: 210mm;
+    height: 297mm;
+    max-width: none;
+  }
+}
