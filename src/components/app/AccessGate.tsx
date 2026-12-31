@@ -125,22 +125,31 @@ export function Splash() {
         />
       </div>
       <div className="relative z-10 flex flex-col items-center text-center">
-        <div className="relative mb-7 flex h-48 w-48 items-center justify-center" aria-hidden>
-          <span className="absolute inset-0 rounded-full border border-white/55 shadow-[0_0_48px_oklch(1_0_0_/_0.45)]" />
+        <div className="relative mb-7 flex h-44 w-44 items-center justify-center" aria-hidden>
+          <span className="absolute inset-0 rounded-full border border-white/65 shadow-[0_0_48px_oklch(1_0_0_/_0.5)]" />
           <span className="splash-spinner absolute inset-0 rounded-full" />
           <span className="absolute inset-3 rounded-full border border-primary/10" />
-          <span className="relative flex h-32 w-32 items-center justify-center overflow-hidden rounded-full bg-white/75 p-3 shadow-xl ring-1 ring-white/80 backdrop-blur-sm">
+          <span className="relative flex h-32 w-32 items-center justify-center overflow-hidden rounded-full bg-white p-3 shadow-xl ring-1 ring-white">
             <img src={logo.url} alt="" className="w-full object-contain mix-blend-multiply" />
           </span>
         </div>
-        <h1 className="text-lg font-semibold tracking-wide text-primary">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-primary/75">
+          AIN General Trading
+        </p>
+        <h1 className="mt-2 text-xl font-semibold tracking-tight text-primary">
           Preparing your workspace
         </h1>
-        <p className="mt-1 text-sm text-primary/75">AIN General Trading LLC · Documents Studio</p>
-        <div className="mt-5 flex items-center gap-2 text-xs font-medium text-primary/65">
-          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-          Securely loading your documents and reports
+        <p className="mt-2 max-w-xs text-sm leading-6 text-primary/80">
+          Your documents and reports will be ready in a moment.
+        </p>
+        <div className="mt-6 flex items-center justify-center gap-1.5" aria-hidden>
+          <span className="splash-loading-dot" />
+          <span className="splash-loading-dot [animation-delay:160ms]" />
+          <span className="splash-loading-dot [animation-delay:320ms]" />
         </div>
+        <p className="mt-3 text-[10px] font-medium uppercase tracking-[0.18em] text-primary/70">
+          Secure company workspace
+        </p>
       </div>
     </div>
   );
