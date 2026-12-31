@@ -157,10 +157,11 @@ function Dashboard() {
         ? "P&L data could not be loaded"
         : `${monthRecords.length} ${monthRecords.length === 1 ? "record" : "records"} · ${periodLabel}`,
       icon: CircleDollarSign,
-      cardStyle: "border-chart-1/20 bg-chart-1/[0.05]",
-      accentStyle: "bg-chart-1",
-      iconStyle: "bg-chart-1/15 text-chart-1",
-      valueStyle: "text-chart-1",
+      cardStyle:
+        "border-blue-700/40 bg-gradient-to-br from-[#172554] via-[#1e3a8a] to-[#2563eb] shadow-lg shadow-blue-950/15",
+      accentStyle: "bg-brand",
+      iconStyle: "bg-white/15 text-white ring-1 ring-white/20",
+      valueStyle: "text-white",
     },
     {
       label: "P&L costs + VAT",
@@ -172,10 +173,11 @@ function Dashboard() {
       unit: "AED",
       note: `${monthRecords.length} cost ${monthRecords.length === 1 ? "record" : "records"}`,
       icon: WalletCards,
-      cardStyle: "border-brand/30 bg-brand/[0.12]",
-      accentStyle: "bg-brand",
-      iconStyle: "bg-brand/35 text-brand-foreground",
-      valueStyle: "text-brand-foreground",
+      cardStyle:
+        "border-amber-700/40 bg-gradient-to-br from-[#78350f] via-[#b45309] to-[#d97706] shadow-lg shadow-amber-950/15",
+      accentStyle: "bg-white/80",
+      iconStyle: "bg-white/15 text-white ring-1 ring-white/20",
+      valueStyle: "text-white",
     },
     {
       label: "Net profit / loss",
@@ -189,12 +191,11 @@ function Dashboard() {
       icon: summary.profit < 0 ? TrendingDown : TrendingUp,
       cardStyle:
         summary.profit < 0
-          ? "border-destructive/20 bg-destructive/[0.05]"
-          : "border-success/20 bg-success/[0.05]",
-      accentStyle: summary.profit < 0 ? "bg-destructive" : "bg-success",
-      iconStyle:
-        summary.profit < 0 ? "bg-destructive/10 text-destructive" : "bg-success/10 text-success",
-      valueStyle: summary.profit < 0 ? "text-destructive" : "text-success",
+          ? "border-rose-700/40 bg-gradient-to-br from-[#881337] via-[#be123c] to-[#e11d48] shadow-lg shadow-rose-950/15"
+          : "border-emerald-700/40 bg-gradient-to-br from-[#064e3b] via-[#047857] to-[#059669] shadow-lg shadow-emerald-950/15",
+      accentStyle: "bg-white/80",
+      iconStyle: "bg-white/15 text-white ring-1 ring-white/20",
+      valueStyle: "text-white",
     },
     {
       label: "Profit margin",
@@ -208,12 +209,11 @@ function Dashboard() {
       icon: Percent,
       cardStyle:
         summary.margin < 0
-          ? "border-destructive/20 bg-destructive/[0.05]"
-          : "border-chart-4/20 bg-chart-4/[0.06]",
-      accentStyle: summary.margin < 0 ? "bg-destructive" : "bg-chart-4",
-      iconStyle:
-        summary.margin < 0 ? "bg-destructive/10 text-destructive" : "bg-chart-4/15 text-chart-4",
-      valueStyle: summary.margin < 0 ? "text-destructive" : "text-chart-4",
+          ? "border-rose-700/40 bg-gradient-to-br from-[#881337] via-[#be123c] to-[#e11d48] shadow-lg shadow-rose-950/15"
+          : "border-cyan-700/40 bg-gradient-to-br from-[#164e63] via-[#0369a1] to-[#0284c7] shadow-lg shadow-cyan-950/15",
+      accentStyle: "bg-brand",
+      iconStyle: "bg-white/15 text-white ring-1 ring-white/20",
+      valueStyle: "text-white",
     },
   ];
 
@@ -305,20 +305,17 @@ function Dashboard() {
             key={metric.label}
             className={`group relative overflow-hidden rounded-xl border p-4 shadow-card transition-all hover:-translate-y-0.5 hover:shadow-lift sm:p-5 ${metric.cardStyle}`}
           >
-            <span
-              className={`absolute inset-x-0 top-0 h-1 opacity-50 ${metric.accentStyle}`}
-              aria-hidden
-            />
+            <span className={`absolute inset-x-0 top-0 h-1 ${metric.accentStyle}`} aria-hidden />
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-xs font-medium text-muted-foreground">{metric.label}</p>
+                <p className="text-xs font-medium text-white/85">{metric.label}</p>
                 <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                   <p
                     className={`tabular text-2xl font-semibold tracking-tight ${metric.valueStyle ?? "text-foreground"}`}
                   >
                     {metric.value}
                   </p>
-                  <span className="text-[11px] text-muted-foreground">{metric.unit}</span>
+                  <span className="text-[11px] text-white/75">{metric.unit}</span>
                 </div>
               </div>
               <span
@@ -327,7 +324,9 @@ function Dashboard() {
                 <metric.icon className="h-[18px] w-[18px]" />
               </span>
             </div>
-            <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">{metric.note}</p>
+            <p className="mt-3 border-t border-white/20 pt-3 text-xs text-white/80">
+              {metric.note}
+            </p>
           </section>
         ))}
       </div>

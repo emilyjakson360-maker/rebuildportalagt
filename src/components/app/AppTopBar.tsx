@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import {
   Check,
   ChevronRight,
@@ -45,7 +45,6 @@ import { DOC_LABEL, type DocumentRecord } from "@/lib/types";
 import { useDocuments, usePurchaseOrders } from "@/lib/queries";
 import { useProfitLossRecords } from "@/lib/profit-loss-queries";
 import type { PoRecord } from "@/lib/po-store";
-import logo from "@/assets/ain-logo.png.asset.json";
 
 const weatherSchema = z.object({
   current: z.object({
@@ -140,9 +139,14 @@ function SearchResultPurchaseOrder({
   );
 }
 
-function GlobalSearch() {
+function GlobalSearch({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [selectedPurchaseOrder, setSelectedPurchaseOrder] = useState<PoRecord | null>(null);
   const normalizedQuery = query.trim().toLocaleLowerCase();
@@ -190,7 +194,7 @@ function GlobalSearch() {
   }, [documents, normalizedQuery, profitLossRecords, purchaseOrders]);
 
   const closeSearch = () => {
-    setOpen(false);
+    onOpenChange(false);
     setQuery("");
   };
 
@@ -198,12 +202,12 @@ function GlobalSearch() {
     function handleShortcut(event: KeyboardEvent) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLocaleLowerCase() === "k") {
         event.preventDefault();
-        setOpen(true);
+        onOpenChange(true);
       }
     }
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
-  }, []);
+  }, [onOpenChange]);
 
   function selectDocument(document: DocumentRecord) {
     closeSearch();
@@ -240,13 +244,13 @@ function GlobalSearch() {
       <Button
         type="button"
         variant="outline"
-        onClick={() => setOpen(true)}
-        className="h-9 w-full justify-start gap-2 border-border bg-background/80 px-3 text-muted-foreground shadow-sm hover:bg-accent hover:text-foreground"
+        onClick={() => onOpenChange(true)}
+        className="h-10 w-full justify-start gap-2 border-white/15 bg-white/5 px-3 text-white/70 shadow-inner hover:border-white/25 hover:bg-white/10 hover:text-white"
         aria-label="Search invoices, quotations, delivery notes and purchase orders"
       >
         <Search className="h-4 w-4 shrink-0" />
         <span className="min-w-0 flex-1 truncate text-left">Search documents and POs…</span>
-        <kbd className="hidden rounded border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground sm:inline">
+        <kbd className="hidden rounded-md border border-white/15 bg-white/10 px-1.5 py-0.5 text-[10px] font-medium text-white/75 sm:inline">
           Ctrl K
         </kbd>
       </Button>
@@ -254,7 +258,7 @@ function GlobalSearch() {
       <CommandDialog
         open={open}
         onOpenChange={(nextOpen) => {
-          setOpen(nextOpen);
+          onOpenChange(nextOpen);
           if (!nextOpen) setQuery("");
         }}
       >
@@ -489,7 +493,7 @@ function ThemeToggle() {
       onClick={toggleTheme}
       aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
       title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
-      className="shrink-0"
+      className="shrink-0 rounded-xl text-white hover:bg-white/10 hover:text-white focus-visible:ring-brand"
     >
       {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
     </Button>
@@ -509,11 +513,11 @@ function ClockDisplay() {
   if (!now) return <div className="hidden h-9 w-28 xl:block" aria-hidden />;
 
   return (
-    <div className="hidden min-w-24 flex-col items-end leading-tight xl:flex">
-      <time dateTime={now.toISOString()} className="text-sm font-semibold tabular text-foreground">
+    <div className="hidden min-w-24 flex-col items-end rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 leading-tight xl:flex">
+      <time dateTime={now.toISOString()} className="text-sm font-semibold tabular text-white">
         {new Intl.DateTimeFormat("en-AE", { hour: "numeric", minute: "2-digit" }).format(now)}
       </time>
-      <span className="mt-0.5 text-[10px] text-muted-foreground">
+      <span className="mt-0.5 text-[10px] text-white/60">
         {new Intl.DateTimeFormat("en-AE", {
           weekday: "short",
           day: "numeric",
@@ -602,7 +606,7 @@ function WeatherButton() {
   return (
     <Button
       type="button"
-      variant="ghost"
+      variant="hero-outline"
       size="sm"
       onClick={() => void loadWeather()}
       disabled={busy}
@@ -618,7 +622,7 @@ function WeatherButton() {
           ? `${details?.label}, ${Math.round(weather.temperature)} degrees Celsius`
           : "Get local weather using your location")
       }
-      className="hidden shrink-0 gap-1.5 px-2 xl:inline-flex"
+      className="hidden h-9 shrink-0 gap-1.5 rounded-xl border-white/15 bg-white/5 px-3 text-white hover:bg-white/10 hover:text-white xl:inline-flex"
     >
       <WeatherIcon className={`h-4 w-4 ${busy ? "animate-spin" : weather ? "text-chart-4" : ""}`} />
       <span className="text-xs tabular">{label}</span>
@@ -626,20 +630,18 @@ function WeatherButton() {
   );
 }
 
-export function AppTopBar() {
+export function AppTopBar({
+  searchOpen,
+  onSearchOpenChange,
+}: {
+  searchOpen: boolean;
+  onSearchOpenChange: (open: boolean) => void;
+}) {
   return (
-    <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-brand/70 bg-brand px-3 text-brand-foreground shadow-sm print:hidden sm:gap-3 sm:px-4">
-      <SidebarTrigger className="shrink-0" />
-      <Link to="/" className="hidden shrink-0 items-center gap-2 lg:flex">
-        <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg bg-card">
-          <img src={logo.url} alt="" className="h-7 w-7 object-contain" />
-        </span>
-        <span className="hidden text-[11px] font-semibold tracking-[0.08em] text-primary xl:block">
-          AIN GENERAL TRADING LLC
-        </span>
-      </Link>
+    <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-white/10 bg-gradient-to-r from-[#101d3c] via-[#172b50] to-[#1d3762] px-3 text-white shadow-[0_8px_24px_rgba(2,6,23,0.18)] print:hidden sm:h-16 sm:gap-3 sm:px-4">
+      <SidebarTrigger className="h-9 w-9 shrink-0 rounded-xl text-white hover:bg-white/10 hover:text-white focus-visible:ring-brand" />
       <div className="min-w-0 max-w-xl flex-1">
-        <GlobalSearch />
+        <GlobalSearch open={searchOpen} onOpenChange={onSearchOpenChange} />
       </div>
       <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
         <ClockDisplay />
@@ -647,6 +649,10 @@ export function AppTopBar() {
         <ThemeToggle />
       </div>
       <AccountControls />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-brand-gradient opacity-90"
+      />
     </header>
   );
 }

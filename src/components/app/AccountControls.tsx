@@ -44,7 +44,6 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     queryFn: myWorkspaceAccess,
     enabled: !!user,
     retry: false,
-    refetchOnWindowFocus: true,
   });
 
   useEffect(() => {
@@ -167,11 +166,18 @@ export function AccountControls() {
           size="sm"
           title={user.email ?? undefined}
           onClick={() => void signOut()}
+          className="h-9 rounded-xl border border-white/15 bg-white/5 px-3 text-white hover:bg-white/10 hover:text-white focus-visible:ring-brand"
         >
           <LogOut className="h-4 w-4" /> Sign out
         </Button>
       ) : (
-        <Button variant="outline" size="sm" disabled={loading} onClick={openSignIn}>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={loading}
+          onClick={openSignIn}
+          className="h-9 rounded-xl border-white/30 bg-white/10 px-3 text-white hover:bg-white/20 hover:text-white focus-visible:ring-brand"
+        >
           <LogIn className="h-4 w-4" /> Sign in
         </Button>
       )}
