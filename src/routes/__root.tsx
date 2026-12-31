@@ -87,10 +87,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "AIN General Trading LLC — Documents" },
-      { name: "description", content: "Create quotations, delivery notes and tax invoices on the AIN General Trading LLC letterhead." },
+      {
+        name: "description",
+        content:
+          "Create quotations, delivery notes and tax invoices on the AIN General Trading LLC letterhead.",
+      },
       { name: "author", content: "AIN General Trading LLC" },
       { property: "og:title", content: "AIN General Trading LLC — Documents" },
-      { property: "og:description", content: "Quotations, delivery notes and tax invoices on the company letterhead." },
+      {
+        property: "og:description",
+        content: "Quotations, delivery notes and tax invoices on the company letterhead.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -134,37 +141,41 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <AccountProvider>
-      <AppGate>
-      <SidebarProvider>
-        <div className="flex min-h-screen w-full bg-surface">
-          <AppSidebar />
-          <div className="flex min-w-0 flex-1 flex-col">
-            <header className="brand-rule sticky top-0 z-20 flex h-12 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur print:hidden">
-              <SidebarTrigger />
-              <span className="min-w-0 truncate text-sm font-semibold tracking-wide text-primary">AIN GENERAL TRADING LLC</span>
-              <AccountControls />
-            </header>
-            <main className="min-w-0 flex-1">
-              {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-              <Outlet />
-            </main>
-            <footer className="relative bg-hero px-4 py-4 text-primary-foreground print:hidden">
-              <div className="absolute inset-x-0 top-0 h-0.5 bg-brand-gradient" />
-              <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-1.5 text-center sm:flex-row sm:text-left">
-                <span className="text-[11px] font-medium uppercase tracking-[0.2em] opacity-70">
-                  © {new Date().getFullYear()} AIN General Trading LLC
-                </span>
-                <span className="flex items-center gap-2 text-xs tracking-wide">
-                  <span className="opacity-75">Developed by</span>
-                  <span className="h-3 w-px bg-brand-gradient" />
-                  <span className="text-sm font-bold tracking-wider text-sidebar-primary">Kafeel Ahmed</span>
-                </span>
+        <AppGate>
+          <SidebarProvider>
+            <div className="flex min-h-screen w-full bg-surface">
+              <AppSidebar />
+              <div className="flex min-w-0 flex-1 flex-col">
+                <header className="brand-rule sticky top-0 z-20 flex h-12 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur print:hidden">
+                  <SidebarTrigger />
+                  <span className="min-w-0 truncate text-sm font-semibold tracking-wide text-primary">
+                    AIN GENERAL TRADING LLC
+                  </span>
+                  <AccountControls />
+                </header>
+                <main className="min-w-0 flex-1">
+                  {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+                  <Outlet />
+                </main>
+                <footer className="relative bg-hero px-4 py-4 text-primary-foreground print:hidden">
+                  <div className="absolute inset-x-0 top-0 h-0.5 bg-brand-gradient" />
+                  <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-1.5 text-center sm:flex-row sm:text-left">
+                    <span className="text-[11px] font-medium uppercase tracking-[0.2em] opacity-70">
+                      © {new Date().getFullYear()} AIN General Trading LLC
+                    </span>
+                    <span className="flex items-center gap-2 text-xs tracking-wide">
+                      <span className="opacity-75">Developed by</span>
+                      <span className="h-3 w-px bg-brand-gradient" />
+                      <span className="text-sm font-bold tracking-wider text-sidebar-primary">
+                        Kafeel Ahmed
+                      </span>
+                    </span>
+                  </div>
+                </footer>
               </div>
-            </footer>
-          </div>
-        </div>
-      </SidebarProvider>
-      </AppGate>
+            </div>
+          </SidebarProvider>
+        </AppGate>
       </AccountProvider>
       <Toaster richColors closeButton position="bottom-right" />
     </QueryClientProvider>

@@ -35,7 +35,6 @@ import { useCustomers, useDocuments, useSaveCustomer, useSaveDocument, useSaveSe
 import { downloadBytes, downloadDocumentPdf, pdfFileName } from "@/lib/pdf";
 import { cn } from "@/lib/utils";
 import { validateDocument } from "@/lib/document-validation";
-import { useAccount } from "./AccountControls";
 
 interface Props {
   initial: DocumentRecord;
@@ -52,7 +51,6 @@ export function DocumentEditor({ initial, settings, isNew, autoNumber }: Props) 
   const [tab, setTab] = useState<"form" | "preview">("form");
   const [saving, setSaving] = useState(false);
   const submitting = useRef(false);
-  const account = useAccount();
   const { data: customers = [] } = useCustomers();
   const { data: documents = [] } = useDocuments();
   const saveDoc = useSaveDocument();
@@ -84,7 +82,6 @@ export function DocumentEditor({ initial, settings, isNew, autoNumber }: Props) 
 
   async function persist(status: DocStatus): Promise<DocumentRecord | null> {
     if (submitting.current) return null;
-    if (doc.type !== "quotation" && !account.user) { account.openSignIn(); toast.error("Sign in to save invoices and delivery notes."); return null; }
     const validation = validateDocument(doc);
     if (validation) { toast.error(validation); return null; }
     const number = doc.cloud_saved ? initial.number : doc.number.trim();

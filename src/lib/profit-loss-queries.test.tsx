@@ -5,29 +5,33 @@ import type { ReactNode } from "react";
 import { useProfitLossRecords } from "./profit-loss-queries";
 
 const mocks = vi.hoisted(() => ({
-  account: { user: { id: "owner" }, access: { status: "approved", isOwner: true } },
+  account: { user: { id: "owner" } as { id: string } | null },
   list: vi.fn(),
 }));
 vi.mock("@/components/app/AccountControls", () => ({ useAccount: () => mocks.account }));
 vi.mock("./profit-loss-cloud", () => ({
-  listProfitLossRecords: mocks.list, createProfitLossRecord: vi.fn(),
-  updateProfitLossRecord: vi.fn(), deleteProfitLossRecord: vi.fn(),
+  listProfitLossRecords: mocks.list,
+  createProfitLossRecord: vi.fn(),
+  updateProfitLossRecord: vi.fn(),
+  deleteProfitLossRecord: vi.fn(),
 }));
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => {
+  mocks.account = { user: { id: "owner" } };
+  cleanup();
+  vi.clearAllMocks();
+});
 
 function mount() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return renderHook(() => useProfitLossRecords(), {
-    wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
   });
 }
 
-describe("financial dashboard membership access", () => {
-  it.each([
-    { id: "owner", isOwner: true },
-    { id: "approved-member", isOwner: false },
-  ])("shows the same shared data to $id", async ({ id, isOwner }) => {
-    mocks.account = { user: { id }, access: { status: "approved", isOwner } };
+describe("financial dashboard data", () => {
+  it("loads shared financial records for a signed-in user", async () => {
     const shared = [{ id: "finance-1", invoice_amount: 1000, costs: [500, 200, 100] }];
     mocks.list.mockResolvedValue(shared);
     const { result } = mount();
@@ -35,11 +39,10 @@ describe("financial dashboard membership access", () => {
     expect(mocks.list).toHaveBeenCalledOnce();
   });
 
-  it.each(["pending", "rejected", "revoked"])("does not load financial data for %s members", async (status) => {
-    mocks.account = { user: { id: "restricted-member" }, access: { status, isOwner: false } };
+  it("does not fetch financial records without a signed-in user", () => {
+    mocks.account = { user: null };
     const { result } = mount();
     expect(result.current.fetchStatus).toBe("idle");
-    expect(result.current.data).toBeUndefined();
     expect(mocks.list).not.toHaveBeenCalled();
   });
 });

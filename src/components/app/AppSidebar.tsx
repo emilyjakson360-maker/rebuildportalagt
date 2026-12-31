@@ -1,5 +1,14 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { FileText, Truck, Receipt, LayoutDashboard, FolderOpen, Users, Settings, ShieldCheck } from "lucide-react";
+import {
+  FileText,
+  Truck,
+  Receipt,
+  LayoutDashboard,
+  FolderOpen,
+  Users,
+  Settings,
+  ShieldCheck,
+} from "lucide-react";
 import { useAccount } from "./AccountControls";
 import {
   Sidebar,
@@ -46,8 +55,12 @@ export function AppSidebar() {
           </span>
           {!collapsed && (
             <span className="leading-tight">
-              <span className="block text-[13px] font-semibold tracking-wide text-sidebar-foreground">AIN GENERAL</span>
-              <span className="block text-[11px] font-medium tracking-[0.12em] text-sidebar-primary">TRADING LLC</span>
+              <span className="block text-[13px] font-semibold tracking-wide text-sidebar-foreground">
+                AIN GENERAL
+              </span>
+              <span className="block text-[11px] font-medium tracking-[0.12em] text-sidebar-primary">
+                TRADING LLC
+              </span>
             </span>
           )}
         </Link>
@@ -62,7 +75,12 @@ export function AppSidebar() {
                 return (
                   <SidebarMenuItem key={item.type}>
                     <SidebarMenuButton asChild isActive={active} tooltip={item.title}>
-                      <Link to="/create/$type" params={{ type: item.type }} search={{ from: undefined }} onClick={close}>
+                      <Link
+                        to="/create/$type"
+                        params={{ type: item.type }}
+                        search={{ from: undefined }}
+                        onClick={close}
+                      >
                         <item.icon className="h-4 w-4" />
                         <span>{item.title}</span>
                       </Link>
@@ -92,7 +110,11 @@ export function AppSidebar() {
               })}
               {access?.isOwner && (
                 <SidebarMenuItem>
-                  <SidebarMenuButton asChild isActive={path === "/ain-control-access"} tooltip="Owner panel">
+                  <SidebarMenuButton
+                    asChild
+                    isActive={path === "/ain-control-access"}
+                    tooltip="Owner panel"
+                  >
                     <Link to="/ain-control-access" onClick={close}>
                       <ShieldCheck className="h-4 w-4" />
                       <span>Owner panel</span>
@@ -107,7 +129,8 @@ export function AppSidebar() {
       {!collapsed && (
         <SidebarFooter className="border-t border-sidebar-border">
           <p className="px-2 py-1 text-[11px] leading-snug text-sidebar-foreground/60">
-            Invoices, delivery notes & Profit & Loss: shared with the team. Quotations, customers & settings: this computer.
+            Invoices, delivery notes & Profit & Loss: shared with the team. Quotations, customers &
+            settings: this computer.
           </p>
         </SidebarFooter>
       )}
