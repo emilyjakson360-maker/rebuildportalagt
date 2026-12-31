@@ -16,8 +16,6 @@ export function useProfitLossRecords(enabled = true) {
     queryKey: [...profitLossQueryKey, user?.id],
     queryFn: ({ signal }) => listProfitLossRecords(signal),
     enabled: !!user && enabled,
-    refetchInterval: 30_000,
-    refetchOnWindowFocus: true,
   });
 }
 

@@ -22,13 +22,25 @@ export const Route = createFileRoute("/edit/$id")({
 function EditPage() {
   const { id } = Route.useParams();
   const { data: settings } = useSettings();
-  const q = useQuery({ queryKey: ["document", id], queryFn: () => getDocument(id), staleTime: Infinity, gcTime: 0 });
-  if (!settings || q.isLoading) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
+  const q = useQuery({ queryKey: ["document", id], queryFn: () => getDocument(id) });
+  if (!settings || q.isLoading)
+    return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
   if (!q.data)
     return (
       <div className="p-6 text-sm">
-        This document was not found. <Link to="/documents" className="text-primary underline">Back to documents</Link>
+        This document was not found.{" "}
+        <Link to="/documents" className="text-primary underline">
+          Back to documents
+        </Link>
       </div>
     );
-  return <DocumentEditor key={q.data.id} initial={q.data} settings={q.data.pdf_settings ?? settings} isNew={false} autoNumber={null} />;
+  return (
+    <DocumentEditor
+      key={q.data.id}
+      initial={q.data}
+      settings={q.data.pdf_settings ?? settings}
+      isNew={false}
+      autoNumber={null}
+    />
+  );
 }

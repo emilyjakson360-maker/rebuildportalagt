@@ -8,6 +8,7 @@ import {
   Users,
   Settings,
   ShieldCheck,
+  Search,
 } from "lucide-react";
 import { useAccount } from "./AccountControls";
 import {
@@ -28,7 +29,6 @@ import logo from "@/assets/ain-logo.png.asset.json";
 const main = [
   { title: "Dashboard", to: "/", icon: LayoutDashboard, exact: true },
   { title: "Profit & Loss", to: "/profitloss", icon: Receipt },
-  { title: "All Documents", to: "/documents", icon: FolderOpen },
   { title: "Customers", to: "/customers", icon: Users },
   { title: "Company Settings", to: "/settings", icon: Settings },
 ] as const;
@@ -39,7 +39,7 @@ const create = [
   { title: "Create Tax Invoice", type: "tax-invoice", icon: Receipt },
 ] as const;
 
-export function AppSidebar() {
+export function AppSidebar({ onOpenSearch }: { onOpenSearch: () => void }) {
   const { state, setOpenMobile } = useSidebar();
   const collapsed = state === "collapsed";
   const path = useRouterState({ select: (r) => r.location.pathname });
@@ -66,6 +66,25 @@ export function AppSidebar() {
         </Link>
       </SidebarHeader>
       <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupLabel>Quick access</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  onClick={() => {
+                    close();
+                    onOpenSearch();
+                  }}
+                  tooltip="Search Workspace"
+                >
+                  <Search className="h-4 w-4" />
+                  <span>Search Workspace</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
         <SidebarGroup>
           <SidebarGroupLabel>Manage</SidebarGroupLabel>
           <SidebarGroupContent>
@@ -97,6 +116,25 @@ export function AppSidebar() {
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               )}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+        <SidebarGroup>
+          <SidebarGroupLabel>Documents</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={path.startsWith("/documents")}
+                  tooltip="All Documents"
+                >
+                  <Link to="/documents" onClick={close}>
+                    <FolderOpen className="h-4 w-4" />
+                    <span>All Documents</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

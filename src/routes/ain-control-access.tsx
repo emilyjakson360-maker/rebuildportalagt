@@ -75,7 +75,6 @@ function OwnerPanel() {
   const members = useQuery({
     queryKey: ["workspace-members"],
     queryFn: ownerListMembers,
-    refetchOnWindowFocus: true,
   });
   const update = useMutation({
     mutationFn: ({ id, status }: { id: string; status: Exclude<MemberStatus, "pending"> }) =>

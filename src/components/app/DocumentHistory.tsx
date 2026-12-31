@@ -27,14 +27,11 @@ export function DocumentHistory() {
     queryKey: ["cloud-history", account.user?.id],
     queryFn: cloudHistory,
     enabled: !!account.user,
-    refetchInterval: 60_000,
-    refetchOnWindowFocus: true,
   });
   const publicQuery = useQuery({
     queryKey: ["public-document-history"],
     queryFn: publicDocumentHistory,
     enabled: !account.loading && !account.user,
-    refetchOnWindowFocus: true,
   });
   const localQuery = useQuery({
     queryKey: ["local-document-history"],

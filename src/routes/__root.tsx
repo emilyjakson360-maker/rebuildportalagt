@@ -8,7 +8,7 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { SidebarProvider } from "@/components/ui/sidebar";
@@ -138,6 +138,7 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const [workspaceSearchOpen, setWorkspaceSearchOpen] = useState(false);
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -145,9 +146,12 @@ function RootComponent() {
         <AppGate>
           <SidebarProvider>
             <div className="flex min-h-screen w-full bg-surface">
-              <AppSidebar />
+              <AppSidebar onOpenSearch={() => setWorkspaceSearchOpen(true)} />
               <div className="flex min-w-0 flex-1 flex-col">
-                <AppTopBar />
+                <AppTopBar
+                  searchOpen={workspaceSearchOpen}
+                  onSearchOpenChange={setWorkspaceSearchOpen}
+                />
                 <main className="min-w-0 flex-1">
                   {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
                   <Outlet />
