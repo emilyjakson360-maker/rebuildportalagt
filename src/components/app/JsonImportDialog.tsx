@@ -1,22 +1,64 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
-import { AlertCircle, Braces, Check, Copy } from "lucide-react";
+import { AlertCircle, Braces, Check, Copy, Download, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { importDocumentJson, jsonTemplateText } from "@/lib/json-import";
-import { DOC_LABEL, type DocumentRecord } from "@/lib/types";
+import { DOC_LABEL, DOC_SLUG, type DocumentRecord } from "@/lib/types";
 
-export function JsonImportDialog({ doc, onImport }: { doc: DocumentRecord; onImport: (next: DocumentRecord) => void }) {
+export function JsonImportDialog({
+  doc,
+  onImport,
+}: {
+  doc: DocumentRecord;
+  onImport: (next: DocumentRecord) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
   const [copied, setCopied] = useState(false);
+  const importInput = useRef<HTMLInputElement>(null);
   const label = DOC_LABEL[doc.type];
   // Built when the dialog opens so the template matches the current document type.
   const template = useMemo(() => (open ? jsonTemplateText(doc.type, doc) : ""), [open, doc.type]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function downloadTemplate() {
+    const blob = new Blob([template], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `${DOC_SLUG[doc.type]}-template.json`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  }
+
+  async function loadJsonFile(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      setText(await file.text());
+      setErrors([]);
+      toast.success(`${file.name} loaded. Select Import & Fill Form to apply it.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not read the JSON file.");
+    } finally {
+      input.value = "";
+    }
+  }
 
   async function copy() {
     try {
@@ -39,7 +81,10 @@ export function JsonImportDialog({ doc, onImport }: { doc: DocumentRecord; onImp
     setErrors([]);
     setText("");
     setOpen(false);
-    toast.success(`${label} form filled from JSON.`, res.warnings.length ? { description: res.warnings.join(" ") } : undefined);
+    toast.success(
+      `${label} form filled from JSON.`,
+      res.warnings.length ? { description: res.warnings.join(" ") } : undefined,
+    );
   }
 
   return (
@@ -59,29 +104,62 @@ export function JsonImportDialog({ doc, onImport }: { doc: DocumentRecord; onImp
         <DialogHeader>
           <DialogTitle>Import {label} data</DialogTitle>
           <DialogDescription>
-            Copy the template, give it to ChatGPT with your customer and product details, and ask it to return only the filled JSON. Paste the answer below.
+            Download the template, fill in the {label} details, then load the completed JSON file or
+            paste its contents below.
           </DialogDescription>
         </DialogHeader>
+
+        <input
+          ref={importInput}
+          type="file"
+          accept=".json,application/json"
+          aria-label={`Load ${label} JSON file`}
+          className="sr-only"
+          onChange={loadJsonFile}
+        />
 
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <Label htmlFor="json-template" className="text-xs font-medium text-muted-foreground">
               {label} JSON template
             </Label>
-            <Button size="sm" variant="secondary" onClick={copy}>
-              {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} Copy Template
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" size="sm" variant="secondary" onClick={downloadTemplate}>
+                <Download className="h-4 w-4" /> Download Template
+              </Button>
+              <Button type="button" size="sm" variant="secondary" onClick={copy}>
+                {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} Copy
+                Template
+              </Button>
+            </div>
           </div>
-          <Textarea id="json-template" readOnly value={template} rows={9} className="bg-surface font-mono text-xs" />
+          <Textarea
+            id="json-template"
+            readOnly
+            value={template}
+            rows={9}
+            className="bg-surface font-mono text-xs"
+          />
           <p className="text-[11px] text-muted-foreground">
-            Empty fields keep what is already in the form. Totals and VAT are calculated automatically. Dates use the form 2026-11-16.
+            Empty fields keep what is already in the form. Totals and VAT are calculated
+            automatically. Dates use the form 2026-11-16.
           </p>
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="json-paste" className="text-xs font-medium text-muted-foreground">
-            Paste completed JSON
-          </Label>
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor="json-paste" className="text-xs font-medium text-muted-foreground">
+              Completed JSON
+            </Label>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => importInput.current?.click()}
+            >
+              <Upload className="h-4 w-4" /> Load JSON File
+            </Button>
+          </div>
           <Textarea
             id="json-paste"
             rows={9}

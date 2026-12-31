@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Download, FileCheck2, Plus, Save, Trash2 } from "lucide-react";
+import { Download, FileCheck2, Plus, Save, Trash2, Upload } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -29,6 +29,8 @@ import {
   MAX_SOA_INVOICES,
   newSoaId,
   saveSoaDraft,
+  importStatementOfAccountJson,
+  statementOfAccountJsonTemplate,
   totalOutstanding,
   validateStatementOfAccount,
   type SoaInvoice,
@@ -41,6 +43,7 @@ type Props = { draftId: string | undefined };
 
 export function StatementOfAccountEditor({ draftId }: Props) {
   const navigate = useNavigate();
+  const importInput = useRef<HTMLInputElement>(null);
   const [soa, setSoa] = useState(blankSoa);
   const [drafts, setDrafts] = useState<StatementOfAccount[]>([]);
   const [tab, setTab] = useState<"form" | "preview">("form");
@@ -114,10 +117,6 @@ export function StatementOfAccountEditor({ draftId }: Props) {
   }
 
   function onSaveDraft(): StatementOfAccount | null {
-    if (validation) {
-      toast.error(validation);
-      return null;
-    }
     try {
       const saved = saveSoaDraft(soa);
       setSoa(saved);
@@ -162,9 +161,67 @@ export function StatementOfAccountEditor({ draftId }: Props) {
     }
   }
 
+  function downloadJsonTemplate() {
+    const blob = new Blob([statementOfAccountJsonTemplate()], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "statement-of-account-template.json";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  }
+
+  async function onImportJson(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      if (file.size > 1_000_000) throw new Error("SOA JSON files must be smaller than 1 MB.");
+      const imported = importStatementOfAccountJson(await file.text(), soa);
+      if (!imported.ok) throw new Error(imported.error);
+      setSoa(imported.statement);
+      toast.success("SOA form filled from JSON. Review it before saving or downloading.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not import the SOA JSON file.");
+    } finally {
+      input.value = "";
+    }
+  }
+
   const form = (
     <div className="space-y-4">
-      <Section title="Statement details">
+      <Section
+        title="Statement details"
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" size="sm" variant="outline" onClick={downloadJsonTemplate}>
+              <Download className="h-4 w-4" /> JSON Template
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => importInput.current?.click()}
+            >
+              <Upload className="h-4 w-4" /> Import JSON
+            </Button>
+          </div>
+        }
+      >
+        <input
+          ref={importInput}
+          type="file"
+          accept=".json,application/json"
+          aria-label="Import SOA JSON file"
+          className="sr-only"
+          onChange={onImportJson}
+        />
+        <p className="mb-3 text-xs text-muted-foreground">
+          Download the JSON template, fill in the customer and invoice details, then import it here.
+          The outstanding total is calculated automatically.
+        </p>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Statement date *" htmlFor="soa-date">
             <Input
@@ -387,23 +444,13 @@ export function StatementOfAccountEditor({ draftId }: Props) {
             <Button asChild variant="ghost" size="sm">
               <Link to="/">Back to dashboard</Link>
             </Button>
-            <Button variant="outline" size="sm" onClick={onSaveDraft} disabled={!!validation}>
+            <Button variant="outline" size="sm" onClick={onSaveDraft}>
               <Save className="h-4 w-4" /> Save Draft
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void onDownload(false)}
-              disabled={!!validation}
-            >
+            <Button variant="outline" size="sm" onClick={() => void onDownload(false)}>
               <Download className="h-4 w-4" /> Download PDF
             </Button>
-            <Button
-              variant="brand"
-              size="sm"
-              onClick={() => void onDownload(true)}
-              disabled={!!validation}
-            >
+            <Button variant="brand" size="sm" onClick={() => void onDownload(true)}>
               <FileCheck2 className="h-4 w-4" /> Save & Generate
             </Button>
           </>

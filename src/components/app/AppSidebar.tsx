@@ -22,9 +22,6 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarMenuSub,
-  SidebarMenuSubButton,
-  SidebarMenuSubItem,
   useSidebar,
 } from "@/components/ui/sidebar";
 import logo from "@/assets/ain-logo.png.asset.json";
@@ -32,8 +29,8 @@ import logo from "@/assets/ain-logo.png.asset.json";
 const main = [
   { title: "Dashboard", to: "/", icon: LayoutDashboard, exact: true },
   { title: "Profit & Loss", to: "/profitloss", icon: Receipt },
+  { title: "Financial Records", to: "/financial-records", icon: BookOpenText },
   { title: "Customers", to: "/customers", icon: Users },
-  { title: "Company Settings", to: "/settings", icon: Settings },
 ] as const;
 
 const create = [
@@ -76,21 +73,6 @@ export function AppSidebar() {
                         <span>{item.title}</span>
                       </Link>
                     </SidebarMenuButton>
-                    {item.to === "/profitloss" && (
-                      <SidebarMenuSub>
-                        <SidebarMenuSubItem>
-                          <SidebarMenuSubButton
-                            asChild
-                            isActive={path.startsWith("/financial-records")}
-                          >
-                            <Link to="/financial-records" onClick={close}>
-                              <BookOpenText className="h-4 w-4" />
-                              <span>Financial Records</span>
-                            </Link>
-                          </SidebarMenuSubButton>
-                        </SidebarMenuSubItem>
-                      </SidebarMenuSub>
-                    )}
                   </SidebarMenuItem>
                 );
               })}
@@ -156,13 +138,27 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      {!collapsed && user?.email && (
-        <SidebarFooter className="border-t border-sidebar-border">
+      <SidebarFooter className="border-t border-sidebar-border">
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              asChild
+              isActive={path.startsWith("/settings")}
+              tooltip="Company Settings"
+            >
+              <Link to="/settings" onClick={close}>
+                <Settings className="h-4 w-4" />
+                <span>Company Settings</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+        {!collapsed && user?.email && (
           <p className="break-all px-2 py-1 text-[11px] leading-snug text-sidebar-foreground/60">
             {user.email}
           </p>
-        </SidebarFooter>
-      )}
+        )}
+      </SidebarFooter>
     </Sidebar>
   );
 }

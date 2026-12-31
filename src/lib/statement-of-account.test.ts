@@ -5,14 +5,20 @@ import { describe, expect, it } from "vitest";
 import {
   blankSoa,
   deleteSoaDraft,
+  importStatementOfAccountJson,
   listSoaDrafts,
   populatedSoaInvoices,
   saveSoaDraft,
   soaAmountInWords,
+  statementOfAccountJsonTemplate,
   totalOutstanding,
   validateStatementOfAccount,
 } from "./statement-of-account";
-import { buildStatementOfAccountPdf } from "./statement-of-account-pdf";
+import {
+  buildStatementOfAccountPdf,
+  statementTableRowHeight,
+  statementTableRowHeights,
+} from "./statement-of-account-pdf";
 
 describe("statement of account", () => {
   it("adds invoice balances and spells the AED total with fils", () => {
@@ -29,6 +35,29 @@ describe("statement of account", () => {
     );
   });
 
+  it("keeps short SOA tables comfortably sized and limits row height for longer lists", () => {
+    expect(statementTableRowHeight(1)).toBe(220);
+    expect(statementTableRowHeight(2)).toBe(110);
+    expect(statementTableRowHeight(3)).toBeCloseTo(220 / 3);
+    expect(statementTableRowHeight(14)).toBe(56.4);
+  });
+
+  it("fills the reference table to its bottom rule while preserving readable populated rows", () => {
+    const emptyRows = statementTableRowHeights(0);
+    const oneInvoiceRows = statementTableRowHeights(1);
+    const threeInvoiceRows = statementTableRowHeights(3);
+    const tableHeight = 14 * 56.4;
+
+    expect(emptyRows).toHaveLength(14);
+    expect(emptyRows.reduce((sum, height) => sum + height, 0)).toBeCloseTo(tableHeight);
+    expect(oneInvoiceRows[0]).toBe(220);
+    expect(oneInvoiceRows.reduce((sum, height) => sum + height, 0)).toBeCloseTo(tableHeight);
+    expect(threeInvoiceRows.slice(0, 3).every((height) => height === threeInvoiceRows[0])).toBe(
+      true,
+    );
+    expect(threeInvoiceRows.reduce((sum, height) => sum + height, 0)).toBeCloseTo(tableHeight);
+  });
+
   it("requires a customer and invoice number before a statement can be generated", () => {
     const soa = blankSoa();
     expect(validateStatementOfAccount(soa)).toBe("Enter the customer or department name.");
@@ -39,6 +68,28 @@ describe("statement of account", () => {
     );
   });
 
+  it("imports completed JSON into the current SOA form without importing totals", () => {
+    const current = blankSoa();
+    const invoiceId = current.invoices[0]!.id;
+    const imported = importStatementOfAccountJson(
+      JSON.stringify({
+        date: "2026-12-31",
+        currency: "AED",
+        customer_name: " Finance Department ",
+        invoices: [{ invoice_number: "INV-001", po_number: "PO-01", amount: 125.5 }],
+        total: 999999,
+      }),
+      current,
+    );
+
+    if (!imported.ok) throw new Error(imported.error);
+    expect(imported.statement.customer_name).toBe("Finance Department");
+    expect(imported.statement.invoices[0]?.id).toBe(invoiceId);
+    expect(totalOutstanding(imported.statement.invoices)).toBe(125.5);
+    expect(imported.statement).not.toHaveProperty("total");
+    expect(JSON.parse(statementOfAccountJsonTemplate())).not.toHaveProperty("id");
+  });
+
   it("saves, lists, and deletes drafts in browser storage", () => {
     const values = new Map<string, string>();
     const storage = {
@@ -46,10 +97,10 @@ describe("statement of account", () => {
       setItem: (key: string, value: string) => values.set(key, value),
     };
     const soa = blankSoa();
-    soa.customer_name = "Finance Department";
-    soa.invoices[0]!.invoice_number = "INV-001";
     const saved = saveSoaDraft(soa, storage);
 
+    expect(saved.customer_name).toBe("");
+    expect(saved.invoices[0]?.invoice_number).toBe("");
     expect(listSoaDrafts(storage).map((draft) => draft.id)).toContain(saved.id);
     deleteSoaDraft(saved.id, storage);
     expect(listSoaDrafts(storage)).toEqual([]);

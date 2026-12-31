@@ -13,7 +13,27 @@ const ART_WIDTH = 1355;
 const ART_HEIGHT = 2278;
 const A4_WIDTH = 595.28;
 const A4_HEIGHT = 841.89;
+const DEFAULT_ROW_HEIGHT = 56.4;
+const MIN_TABLE_BODY_HEIGHT = 220;
 let templatePromise: Promise<Uint8Array> | null = null;
+
+export function statementTableRowHeight(rowCount: number): number {
+  if (rowCount < 1) return DEFAULT_ROW_HEIGHT;
+  return Math.max(DEFAULT_ROW_HEIGHT, MIN_TABLE_BODY_HEIGHT / rowCount);
+}
+
+export function statementTableRowHeights(rowCount: number): number[] {
+  const count = Math.min(Math.max(0, Math.floor(rowCount)), MAX_SOA_INVOICES);
+  const populatedHeight = statementTableRowHeight(count);
+  const emptyRowCount = MAX_SOA_INVOICES - count;
+  const emptyRowHeight = emptyRowCount
+    ? (MAX_SOA_INVOICES * DEFAULT_ROW_HEIGHT - count * populatedHeight) / emptyRowCount
+    : 0;
+
+  return Array.from({ length: MAX_SOA_INVOICES }, (_, index) =>
+    index < count ? populatedHeight : emptyRowHeight,
+  );
+}
 
 function templateBytes(): Promise<Uint8Array> {
   if (!templatePromise) {
@@ -121,13 +141,13 @@ export async function buildStatementOfAccountPdf(soa: StatementOfAccount): Promi
   const columns = [34, 148, 579, 960, 1324];
   const tableTop = 691;
   const headerHeight = 63;
-  const rowHeight = 56.4;
-  const totalHeight = 59;
   const rows = populatedSoaInvoices(soa.invoices).slice(0, MAX_SOA_INVOICES);
-  const tableBottom = tableTop + headerHeight + rows.length * rowHeight + totalHeight;
-  const originalTableBottom =
-    tableTop + headerHeight + MAX_SOA_INVOICES * rowHeight + totalHeight;
-  cover(33, tableTop, 1292, originalTableBottom - tableTop + 1);
+  const rowHeights = statementTableRowHeights(rows.length);
+  const totalHeight = 59;
+  const tableBodyHeight = rowHeights.reduce((sum, rowHeight) => sum + rowHeight, 0);
+  const totalTop = tableTop + headerHeight + tableBodyHeight;
+  const tableBottom = totalTop + totalHeight;
+  cover(33, tableTop, 1292, tableBottom - tableTop + 1);
 
   const line = (x1: number, y1: number, x2: number, y2: number, strokeWidth = 2) => {
     page.drawLine({
@@ -172,26 +192,29 @@ export async function buildStatementOfAccountPdf(soa: StatementOfAccount): Promi
     line(x, tableTop, x, tableBottom);
   }
 
-  for (let index = 0; index < rows.length; index += 1) {
-    const top = tableTop + headerHeight + index * rowHeight;
-    const invoice = rows[index]!;
-    const baseline = top + 18;
-    tableText(String(index + 1), 0, baseline, columns[1]! - columns[0]!, regular, 24);
-    tableText(invoice.invoice_number.trim(), 1, baseline, columns[2]! - columns[1]!, regular, 23);
-    tableText(invoice.po_number.trim(), 2, baseline, columns[3]! - columns[2]!, regular, 23);
-    draw(
-      formatMoney(invoice.amount),
-      columns[3]! + 5,
-      baseline,
-      regular,
-      23,
-      columns[4]! - columns[3]! - 20,
-      "right",
-    );
-    line(columns[0]!, top + rowHeight, columns[4]!, top + rowHeight);
+  let rowTop = tableTop + headerHeight;
+  for (let index = 0; index < rowHeights.length; index += 1) {
+    const rowHeight = rowHeights[index]!;
+    if (index < rows.length) {
+      const invoice = rows[index]!;
+      const baseline = rowTop + (rowHeight - 23) / 2;
+      tableText(String(index + 1), 0, baseline, columns[1]! - columns[0]!, regular, 24);
+      tableText(invoice.invoice_number.trim(), 1, baseline, columns[2]! - columns[1]!, regular, 23);
+      tableText(invoice.po_number.trim(), 2, baseline, columns[3]! - columns[2]!, regular, 23);
+      draw(
+        formatMoney(invoice.amount),
+        columns[3]! + 5,
+        baseline,
+        regular,
+        23,
+        columns[4]! - columns[3]! - 20,
+        "right",
+      );
+    }
+    rowTop += rowHeight;
+    line(columns[0]!, rowTop, columns[4]!, rowTop);
   }
 
-  const totalTop = tableTop + headerHeight + rows.length * rowHeight;
   cover(columns[0]!, totalTop, columns[4]! - columns[0]!, totalHeight, yellow);
   line(columns[0]!, totalTop, columns[4]!, totalTop);
   line(columns[0]!, tableBottom, columns[4]!, tableBottom);

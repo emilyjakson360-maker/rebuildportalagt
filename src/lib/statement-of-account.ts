@@ -3,7 +3,29 @@ import { integerToWords, round2, todayISO } from "./calc";
 
 export const MAX_SOA_INVOICES = 14;
 const STORAGE_KEY = "ain-statement-of-account-drafts";
+const DEFAULT_SOA_SUBJECT = "Request for payment processing of the below invoices";
+const DEFAULT_SOA_PAYMENT_NOTE =
+  "Kindly process the payment of the above invoices as per the agreed payment terms.";
 type SoaStorage = Pick<Storage, "getItem" | "setItem">;
+
+const SoaJsonInvoiceSchema = z.object({
+  invoice_number: z.string().trim().min(1, "Enter an invoice number for every invoice row."),
+  po_number: z.string().optional().default(""),
+  amount: z.number().finite().nonnegative(),
+});
+
+const SoaJsonSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date in YYYY-MM-DD format."),
+  currency: z.string().trim().min(1, "Enter a currency.").max(8),
+  customer_name: z.string().trim().min(1, "Enter the customer or department name."),
+  customer_address: z.string().optional().default(""),
+  subject: z.string().optional().default(DEFAULT_SOA_SUBJECT),
+  payment_note: z.string().optional().default(DEFAULT_SOA_PAYMENT_NOTE),
+  invoices: z
+    .array(SoaJsonInvoiceSchema)
+    .min(1, "Add at least one invoice row.")
+    .max(MAX_SOA_INVOICES),
+});
 
 export const SoaInvoiceSchema = z.object({
   id: z.string().min(1),
@@ -41,12 +63,60 @@ export function blankSoa(): StatementOfAccount {
     currency: "AED",
     customer_name: "",
     customer_address: "",
-    subject: "Request for payment processing of the below invoices",
-    payment_note:
-      "Kindly process the payment of the above invoices as per the agreed payment terms.",
+    subject: DEFAULT_SOA_SUBJECT,
+    payment_note: DEFAULT_SOA_PAYMENT_NOTE,
     invoices: [{ id: newSoaId(), invoice_number: "", po_number: "", amount: 0 }],
     created_at: now,
     updated_at: now,
+  };
+}
+
+export function statementOfAccountJsonTemplate(): string {
+  return JSON.stringify(
+    {
+      date: todayISO(),
+      currency: "AED",
+      customer_name: "",
+      customer_address: "",
+      subject: DEFAULT_SOA_SUBJECT,
+      payment_note: DEFAULT_SOA_PAYMENT_NOTE,
+      invoices: [{ invoice_number: "", po_number: "", amount: 0 }],
+    },
+    null,
+    2,
+  );
+}
+
+export type StatementOfAccountJsonImport =
+  { ok: true; statement: StatementOfAccount } | { ok: false; error: string };
+
+export function importStatementOfAccountJson(
+  text: string,
+  current: StatementOfAccount,
+): StatementOfAccountJsonImport {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return { ok: false, error: "The selected file is not valid JSON." };
+  }
+  const parsed = SoaJsonSchema.safeParse(value);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "The JSON does not match the SOA template.",
+    };
+  }
+  return {
+    ok: true,
+    statement: {
+      ...current,
+      ...parsed.data,
+      invoices: parsed.data.invoices.map((invoice, index) => ({
+        id: current.invoices[index]?.id ?? newSoaId(),
+        ...invoice,
+      })),
+    },
   };
 }
 
@@ -109,8 +179,9 @@ export function saveSoaDraft(
   soa: StatementOfAccount,
   storage = requireBrowserStorage(),
 ): StatementOfAccount {
-  const validation = validateStatementOfAccount(soa);
-  if (validation) throw new Error(validation);
+  const parsed = StatementOfAccountSchema.safeParse(soa);
+  if (!parsed.success)
+    throw new Error(parsed.error.issues[0]?.message ?? "Check the statement details.");
   const drafts = listSoaDrafts(storage);
   const now = new Date().toISOString();
   const saved = {
