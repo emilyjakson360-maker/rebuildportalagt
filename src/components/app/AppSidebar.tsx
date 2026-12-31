@@ -8,7 +8,6 @@ import {
   Users,
   Settings,
   ShieldCheck,
-  Search,
 } from "lucide-react";
 import { useAccount } from "./AccountControls";
 import {
@@ -39,52 +38,25 @@ const create = [
   { title: "Create Tax Invoice", type: "tax-invoice", icon: Receipt },
 ] as const;
 
-export function AppSidebar({ onOpenSearch }: { onOpenSearch: () => void }) {
+export function AppSidebar() {
   const { state, setOpenMobile } = useSidebar();
   const collapsed = state === "collapsed";
   const path = useRouterState({ select: (r) => r.location.pathname });
   const close = () => setOpenMobile(false);
-  const { access } = useAccount();
+  const { access, user } = useAccount();
 
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className="border-b border-sidebar-border">
-        <Link to="/" onClick={close} className="flex items-center gap-3 px-1 py-1.5">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md bg-card">
-            <img src={logo.url} alt="" className="h-8 w-8 object-contain" />
-          </span>
-          {!collapsed && (
-            <span className="leading-tight">
-              <span className="block text-[13px] font-semibold tracking-wide text-sidebar-foreground">
-                AIN GENERAL
-              </span>
-              <span className="block text-[11px] font-medium tracking-[0.12em] text-sidebar-primary">
-                TRADING LLC
-              </span>
-            </span>
-          )}
+        <Link to="/" onClick={close} className="flex items-center justify-center px-1 py-1.5">
+          <img
+            src={logo.url}
+            alt="AIN General Trading LLC"
+            className={collapsed ? "h-8 w-8 object-contain" : "h-auto w-44 object-contain"}
+          />
         </Link>
       </SidebarHeader>
-      <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>Quick access</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  onClick={() => {
-                    close();
-                    onOpenSearch();
-                  }}
-                  tooltip="Search Workspace"
-                >
-                  <Search className="h-4 w-4" />
-                  <span>Search Workspace</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+      <SidebarContent className="sidebar-scrollbar">
         <SidebarGroup>
           <SidebarGroupLabel>Manage</SidebarGroupLabel>
           <SidebarGroupContent>
@@ -164,11 +136,10 @@ export function AppSidebar({ onOpenSearch }: { onOpenSearch: () => void }) {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      {!collapsed && (
+      {!collapsed && user?.email && (
         <SidebarFooter className="border-t border-sidebar-border">
-          <p className="px-2 py-1 text-[11px] leading-snug text-sidebar-foreground/60">
-            Quotations, invoices, delivery notes & Profit & Loss: shared with approved members.
-            Customers, purchase orders & settings: this computer.
+          <p className="break-all px-2 py-1 text-[11px] leading-snug text-sidebar-foreground/60">
+            {user.email}
           </p>
         </SidebarFooter>
       )}

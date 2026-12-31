@@ -146,7 +146,7 @@ function RootComponent() {
         <AppGate>
           <SidebarProvider>
             <div className="flex min-h-screen w-full bg-surface">
-              <AppSidebar onOpenSearch={() => setWorkspaceSearchOpen(true)} />
+              <AppSidebar />
               <div className="flex min-w-0 flex-1 flex-col">
                 <AppTopBar
                   searchOpen={workspaceSearchOpen}

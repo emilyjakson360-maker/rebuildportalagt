@@ -201,6 +201,30 @@
   }
 }
 
+.sidebar-scrollbar {
+  scrollbar-color: var(--sidebar-primary) transparent;
+  scrollbar-width: thin;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar {
+  width: 8px;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-thumb {
+  min-height: 2.5rem;
+  border: 2px solid var(--sidebar);
+  border-radius: 9999px;
+  background: linear-gradient(180deg, var(--brand), var(--sidebar-primary));
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: var(--brand);
+}
+
 @keyframes fade-up {
   from {
     opacity: 0;
