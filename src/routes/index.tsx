@@ -206,9 +206,7 @@ function Dashboard() {
           : "border-chart-4/20 bg-chart-4/[0.06]",
       accentStyle: summary.margin < 0 ? "bg-destructive" : "bg-chart-4",
       iconStyle:
-        summary.margin < 0
-          ? "bg-destructive/10 text-destructive"
-          : "bg-chart-4/15 text-chart-4",
+        summary.margin < 0 ? "bg-destructive/10 text-destructive" : "bg-chart-4/15 text-chart-4",
       valueStyle: summary.margin < 0 ? "text-destructive" : "text-chart-4",
     },
   ];

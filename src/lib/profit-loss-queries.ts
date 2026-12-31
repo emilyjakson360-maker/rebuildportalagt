@@ -10,12 +10,12 @@ import {
 
 export const profitLossQueryKey = ["profit-loss-records"] as const;
 
-export function useProfitLossRecords() {
+export function useProfitLossRecords(enabled = true) {
   const { user } = useAccount();
   return useQuery({
     queryKey: [...profitLossQueryKey, user?.id],
     queryFn: ({ signal }) => listProfitLossRecords(signal),
-    enabled: !!user,
+    enabled: !!user && enabled,
     refetchInterval: 30_000,
     refetchOnWindowFocus: true,
   });

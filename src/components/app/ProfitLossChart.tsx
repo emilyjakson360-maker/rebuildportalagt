@@ -72,7 +72,7 @@ export function ProfitLossChart({
     : isLoss
       ? [{ name: "Cost including VAT", value: summary.totalCost, color: "var(--destructive)" }]
       : [
-          { name: "Cost including VAT", value: summary.totalCost, color: "var(--chart-2)" },
+          { name: "Cost including VAT", value: summary.totalCost, color: "var(--chart-1)" },
           { name: "Net profit", value: summary.profit, color: "var(--success)" },
         ].filter((item) => item.value > 0);
   const topResult = records.reduce<{ record: ProfitLossRecord; profit: number } | null>(
@@ -193,10 +193,17 @@ export function ProfitLossChart({
           </span>
         </div>
       </div>
-      <div className="min-w-0 border-t pt-6 xl:border-l xl:border-t-0 xl:pl-8 xl:pt-0">
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-          <CircleDollarSign className="h-4 w-4 text-brand" /> Cost & profit balance
-        </h3>
+      <div className="relative min-w-0 overflow-hidden rounded-xl border border-brand/40 bg-brand p-5 text-brand-foreground shadow-card">
+        <div className="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full border border-brand-foreground/10" />
+        <div className="pointer-events-none absolute -right-3 -top-5 h-24 w-24 rounded-full border border-brand-foreground/10" />
+        <div className="relative">
+          <h3 className="flex items-center gap-2 text-sm font-semibold">
+            <CircleDollarSign className="h-4 w-4" /> Cost & profit balance
+          </h3>
+          <p className="mt-1 text-[11px] text-brand-foreground/65">
+            Cost and profit distribution
+          </p>
+        </div>
         <div
           className="relative mx-auto h-60 w-full max-w-80"
           role="img"
@@ -216,7 +223,7 @@ export function ProfitLossChart({
                 startAngle={90}
                 endAngle={-270}
                 isAnimationActive={false}
-                stroke="var(--card)"
+                stroke="var(--brand)"
                 strokeWidth={3}
                 cornerRadius={4}
               >
@@ -233,33 +240,33 @@ export function ProfitLossChart({
             </PieChart>
           </ResponsiveContainer>
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-            <span className="text-xs text-muted-foreground">Net margin</span>
+            <span className="text-xs text-brand-foreground/70">Net margin</span>
             <span
               className={`tabular mt-1 text-2xl font-semibold ${isLoss ? "text-destructive" : "text-success"}`}
             >
               {formatPercent(summary.margin)}
             </span>
-            <span className="mt-1 text-xs text-muted-foreground">
+            <span className="mt-1 text-xs text-brand-foreground/70">
               {!hasValues ? "No records" : isLoss ? "Net loss" : "Net profit"}
             </span>
           </div>
         </div>
         <dl className="space-y-3 text-sm">
-          <div className="flex flex-wrap justify-between gap-2 border-b pb-3">
-            <dt className="text-muted-foreground">Invoice amount</dt>
+          <div className="flex flex-wrap justify-between gap-2 border-b border-brand-foreground/15 pb-3">
+            <dt className="text-brand-foreground/70">Invoice amount</dt>
             <dd className="tabular font-semibold">{formatMoney(summary.invoiceAmount)}</dd>
           </div>
           <div className="flex flex-wrap justify-between gap-2">
-            <dt className="flex items-center gap-2 text-muted-foreground">
+            <dt className="flex items-center gap-2 text-brand-foreground/70">
               <span
-                className={`h-2 w-2 rounded-full ${isLoss ? "bg-destructive" : "bg-chart-2"}`}
+                className={`h-2 w-2 rounded-full ${isLoss ? "bg-destructive" : "bg-chart-1"}`}
               />
               Cost including VAT
             </dt>
             <dd className="tabular font-medium">{formatMoney(summary.totalCost)}</dd>
           </div>
           <div className="flex flex-wrap justify-between gap-2">
-            <dt className="flex items-center gap-2 text-muted-foreground">
+            <dt className="flex items-center gap-2 text-brand-foreground/70">
               <span
                 className={`h-2 w-2 rounded-full ${isLoss ? "bg-destructive" : "bg-success"}`}
               />

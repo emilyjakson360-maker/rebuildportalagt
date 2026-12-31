@@ -11,10 +11,11 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
-import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app/AppSidebar";
+import { AppTopBar } from "@/components/app/AppTopBar";
 import { Toaster } from "@/components/ui/sonner";
-import { AccountProvider, AccountControls } from "@/components/app/AccountControls";
+import { AccountProvider } from "@/components/app/AccountControls";
 import { AppGate } from "@/components/app/AccessGate";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
@@ -146,13 +147,7 @@ function RootComponent() {
             <div className="flex min-h-screen w-full bg-surface">
               <AppSidebar />
               <div className="flex min-w-0 flex-1 flex-col">
-                <header className="brand-rule sticky top-0 z-20 flex h-12 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur print:hidden">
-                  <SidebarTrigger />
-                  <span className="min-w-0 truncate text-sm font-semibold tracking-wide text-primary">
-                    AIN GENERAL TRADING LLC
-                  </span>
-                  <AccountControls />
-                </header>
+                <AppTopBar />
                 <main className="min-w-0 flex-1">
                   {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
                   <Outlet />
