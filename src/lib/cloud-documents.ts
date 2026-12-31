@@ -1,7 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import type { Json } from '@/integrations/supabase/types';
 import type { DocumentRecord, Settings } from './types';
-import { nextAvailableDocNumber } from './numbering';
+import { nextRandomDocNumber } from './numbering';
 
 export function cloudError(error: { message: string; code?: string | undefined }): Error {
   if (error.code === '23505') return new Error('This document number is already in use or reserved. Enter a different number or use the suggested next number.');
@@ -83,6 +83,20 @@ export async function copyLocalQuotations(docs: DocumentRecord[], settings: Sett
 }
 export async function nextCloudNumber(type: 'tax_invoice' | 'delivery_note') {
   if (!(await currentUser())) return null;
+  if (type === 'delivery_note') {
+    const usedNumbers = new Set<string>();
+    for (let offset = 0; ; offset += 500) {
+      const { data, error } = await supabase
+        .from('cloud_documents')
+        .select('serial_number')
+        .eq('type', 'delivery_note')
+        .order('serial_number')
+        .range(offset, offset + 499);
+      if (error) throw cloudError(error);
+      for (const row of data) usedNumbers.add(row.serial_number);
+      if (data.length < 500) return nextRandomDocNumber('DN-AGT', usedNumbers);
+    }
+  }
   const { data, error } = await supabase.rpc('next_document_number', { p_type: type });
   if (error) throw cloudError(error);
   return data;
@@ -100,7 +114,7 @@ export async function nextCloudQuotationNumber(settings: Settings): Promise<stri
     if (error) throw cloudError(error);
     for (const row of data) usedNumbers.add(row.serial_number);
     if (data.length < 500) {
-      return nextAvailableDocNumber(settings.numbering.quotation, usedNumbers);
+      return nextRandomDocNumber("QT-AGT", usedNumbers);
     }
   }
 }

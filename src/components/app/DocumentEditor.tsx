@@ -112,10 +112,6 @@ export function DocumentEditor({ initial, settings, isNew, autoNumber }: Props) 
         }
       }
       const saved = await saveDoc.mutateAsync({ ...doc, number, status, customer_id: customerId, pdf_settings: settings });
-      if (doc.type === "quotation" && isNew && autoNumber && number === autoNumber) {
-        const rule = settings.numbering[doc.type];
-        await saveSettings.mutateAsync({ ...settings, numbering: { ...settings.numbering, [doc.type]: { ...rule, next: rule.next + 1 } } });
-      }
       setDoc(saved);
       return saved;
     } catch (e) {

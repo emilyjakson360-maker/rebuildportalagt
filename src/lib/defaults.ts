@@ -1,12 +1,12 @@
 import type { CustomerInfo, DocType, DocumentRecord, Settings } from "./types";
 import { computeTotals, todayISO } from "./calc";
-import { formatDocNumber } from "./numbering";
+import { nextRandomDocNumber } from "./numbering";
 
 // Company defaults use the original AIN templates and confirmed company details.
 export const DEFAULT_SETTINGS: Settings = {
   numbering: {
-    quotation: { format: "QT-{SEQ}", next: 1, pad: 4 },
-    delivery_note: { format: "DN-{SEQ}", next: 1, pad: 4 },
+    quotation: { format: "QT-AGT-{SEQ}-{YY}", next: 1, pad: 5 },
+    delivery_note: { format: "DN-AGT-{SEQ}-{YY}", next: 1, pad: 5 },
     tax_invoice: { format: "INV-{SEQ}", next: 1, pad: 4 },
   },
   vat_rate: 5,
@@ -52,9 +52,10 @@ export function blankItem() {
 }
 
 export function nextNumber(settings: Settings, type: DocType, date = new Date()): string {
-  if (type !== "quotation") return type === "tax_invoice" ? "INV-AGT-00010" : "DN-AGT-00010";
-  const rule = settings.numbering[type];
-  return formatDocNumber(rule.format, rule.next, rule.pad, date);
+  if (type === "tax_invoice") return "INV-AGT-00010";
+  if (type === "delivery_note") return nextRandomDocNumber("DN-AGT", [], date);
+  void settings;
+  return nextRandomDocNumber("QT-AGT", [], date);
 }
 
 export function blankDocument(type: DocType, settings: Settings): DocumentRecord {

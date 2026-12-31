@@ -61,6 +61,6 @@ function CreatePage() {
     );
 
   const initial = from && source.data ? deriveDocument(source.data, type, settings) : blankDocument(type, settings);
-  if (type !== "quotation") initial.number = next.data ?? initial.number;
+  if (next.data) initial.number = next.data;
   return <DocumentEditor key={`${type}-${from ?? "new"}`} initial={initial} settings={settings} isNew autoNumber={initial.number} />;
 }

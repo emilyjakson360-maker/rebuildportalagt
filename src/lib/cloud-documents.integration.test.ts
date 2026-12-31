@@ -48,7 +48,7 @@ describe.skipIf(!ready)('Cloud atomic numbering and access rules', () => {
       const registry = await client.from('document_serial_registry').select('status').eq('original_document_id',a.id).single(); expect(registry.data?.status).toBe('deleted');
       const collision = await client.rpc('save_cloud_document',{p_document:make('tax_invoice',a.number) as unknown as Json,p_settings:DEFAULT_SETTINGS as unknown as Json}); expect(collision.error?.message).toContain('permanently reserved');
       const dnNext = await client.rpc('next_document_number',{p_type:'delivery_note'});
-      const dn = await save(make('delivery_note')); expect(dn.number).toBe(dnNext.data); expect(dn.number.startsWith('DN-AGT-')).toBe(true);
+      const dn = await save(make('delivery_note')); expect(dn.number).toBe(dnNext.data); expect(dn.number).toMatch(/^DN-AGT-[A-Z0-9]{5}-\d{2}$/);
       const next = await client.rpc('next_document_number',{p_type:'tax_invoice'});
       if (!next.data) throw new Error('Missing next number');
       const nextInt = BigInt(next.data.slice('INV-AGT-'.length));
