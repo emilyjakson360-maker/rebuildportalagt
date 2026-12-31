@@ -39,7 +39,6 @@ const quickCreate: { type: DocType; icon: typeof FileText; detail: string }[] = 
   { type: "tax_invoice", icon: Receipt, detail: "Create a tax-ready invoice" },
   { type: "delivery_note", icon: Truck, detail: "Record an outgoing delivery" },
 ];
-
 function formatActivityDate(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Recently updated";

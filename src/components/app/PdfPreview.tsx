@@ -10,7 +10,10 @@ export function loadPdfJs() {
         lib.GlobalWorkerOptions.workerSrc = (worker as { default: string }).default;
         return lib;
       },
-    );
+    ).catch((error: unknown) => {
+      pdfjsPromise = null;
+      throw error;
+    });
   }
   return pdfjsPromise;
 }
@@ -21,6 +24,7 @@ export function PdfPreview({ bytes, busy, error }: { bytes: Uint8Array | null; b
   const [width, setWidth] = useState(0);
   const [pages, setPages] = useState(0);
   const [renderError, setRenderError] = useState<string | null>(null);
+  const [fallbackUrl, setFallbackUrl] = useState<string | null>(null);
 
   useEffect(() => {
     const el = holder.current;
@@ -29,6 +33,16 @@ export function PdfPreview({ bytes, busy, error }: { bytes: Uint8Array | null; b
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  useEffect(() => {
+    if (!bytes) {
+      setFallbackUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([bytes.slice() as BlobPart], { type: "application/pdf" }));
+    setFallbackUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [bytes]);
 
   useEffect(() => {
     const el = holder.current;
@@ -82,6 +96,18 @@ export function PdfPreview({ bytes, busy, error }: { bytes: Uint8Array | null; b
       )}
       {err && <p className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">Preview failed: {err}</p>}
       <div data-pages className="flex flex-col gap-4" aria-label={pages ? `Document preview, ${pages} page(s)` : "Document preview"} />
+      {err && fallbackUrl && (
+        <div className="mt-3 space-y-2">
+          <p role="status" className="text-xs text-muted-foreground">
+            The canvas preview is unavailable; showing the generated PDF in the browser viewer.
+          </p>
+          <iframe
+            src={fallbackUrl}
+            title="Generated PDF preview"
+            className="aspect-[595/1000] w-full border-0 bg-card shadow-page"
+          />
+        </div>
+      )}
       {!bytes && !err && <div className="aspect-[595/842] w-full animate-pulse rounded-sm bg-muted" />}
     </div>
   );

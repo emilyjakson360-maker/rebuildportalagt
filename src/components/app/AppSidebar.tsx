@@ -36,6 +36,7 @@ const create = [
   { title: "Create Quotation", type: "quotation", icon: FileText },
   { title: "Create Delivery Note", type: "delivery-note", icon: Truck },
   { title: "Create Tax Invoice", type: "tax-invoice", icon: Receipt },
+  { title: "Create Statement of Account", type: "statement-of-account", icon: FileText },
 ] as const;
 
 export function AppSidebar() {
