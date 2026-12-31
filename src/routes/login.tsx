@@ -15,8 +15,9 @@ function LoginPage() {
   const { mode } = Route.useSearch();
   const { user, loading, access } = useAccount();
   if (loading) return <Splash />;
-  if (user && access?.status === "approved") return <Navigate to="/" replace />;
-  if (user)
+  if (mode !== "recover" && user && access?.status === "approved")
+    return <Navigate to="/" replace />;
+  if (mode !== "recover" && user)
     return (
       <AuthShell>
         <AccessStatusCard />

@@ -129,8 +129,8 @@ export function AppSidebar() {
       {!collapsed && (
         <SidebarFooter className="border-t border-sidebar-border">
           <p className="px-2 py-1 text-[11px] leading-snug text-sidebar-foreground/60">
-            Invoices, delivery notes & Profit & Loss: shared with the team. Quotations, customers &
-            settings: this computer.
+            Quotations, invoices, delivery notes & Profit & Loss: shared with approved members.
+            Customers, purchase orders & settings: this computer.
           </p>
         </SidebarFooter>
       )}

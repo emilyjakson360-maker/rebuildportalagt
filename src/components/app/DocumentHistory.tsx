@@ -72,7 +72,7 @@ export function DocumentHistory() {
             a.serial_number.localeCompare(b.serial_number)),
       );
   }, [publicQuery.data, type, search, from, to, order]);
-  const hasLocal = localQuery.data?.some((document) => document.type !== "quotation");
+  const hasLocal = !!localQuery.data?.length;
   const activeQuery = account.user ? privateQuery : publicQuery;
 
   async function copyLocalDocuments() {

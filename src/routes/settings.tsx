@@ -52,7 +52,7 @@ function SettingsPage() {
       </div>
       <Button onClick={async () => { await save.mutateAsync(s); toast.success("Settings saved."); }}>Save settings</Button>
       <div className="space-y-2 rounded-xl border bg-card p-4 shadow-card">
-        <p className="text-sm text-muted-foreground">Invoices and delivery notes are saved to Cloud when signed in. Quotations, customers, purchase orders and company settings stay in this browser. Download a backup regularly.</p>
+        <p className="text-sm text-muted-foreground">Quotations, invoices and delivery notes are saved to Cloud when signed in. Customers, purchase orders and company settings stay in this browser. Download a backup regularly.</p>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={async () => {
             const b = await exportBackup();

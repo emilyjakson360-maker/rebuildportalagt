@@ -56,6 +56,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       setUser(session?.user ?? null);
       setLoading(false);
       setError(null);
+      queryClient.removeQueries({ queryKey: ["documents"] });
       queryClient.removeQueries({ queryKey: ["document"] });
       queryClient.removeQueries({ queryKey: ["cloud-history"] });
       queryClient.removeQueries({ queryKey: ["next-cloud-number"] });
@@ -227,6 +228,18 @@ export function AccountForm({
         toast.success("Signed in.");
       }
     } catch (submitError) {
+      if (
+        mode === "recover" &&
+        submitError instanceof Error &&
+        /auth session missing/i.test(submitError.message)
+      ) {
+        setPassword("");
+        setMode("reset");
+        setMessage(
+          "This reset link is expired, already used, or did not open a recovery session. Enter your email to request a new reset link.",
+        );
+        return;
+      }
       setMessage(
         submitError instanceof Error
           ? submitError.message

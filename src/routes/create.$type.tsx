@@ -5,7 +5,7 @@ import { useSettings } from "@/lib/queries";
 import { getDocument } from "@/lib/store";
 import { blankDocument } from "@/lib/defaults";
 import { deriveDocument } from "@/lib/derive";
-import { nextCloudNumber } from "@/lib/cloud-documents";
+import { nextCloudNumber, nextCloudQuotationNumber } from "@/lib/cloud-documents";
 import { DOC_LABEL, typeFromSlug } from "@/lib/types";
 
 export const Route = createFileRoute("/create/$type")({
@@ -40,7 +40,17 @@ function CreatePage() {
   const { data: settings } = useSettings();
   const source = useQuery({ queryKey: ["document", from], queryFn: () => (from ? getDocument(from) : null), enabled: !!from });
 
-  const next = useQuery({ queryKey: ["next-cloud-number", type], queryFn: () => type && type !== "quotation" ? nextCloudNumber(type) : null, enabled: !!type && type !== "quotation" });
+  const numbering = type && settings ? settings.numbering[type] : undefined;
+  const next = useQuery({
+    queryKey: ["next-cloud-number", type, numbering?.format, numbering?.next, numbering?.pad],
+    queryFn: () => {
+      if (!type || !settings) return Promise.resolve(null);
+      return type === "quotation"
+        ? nextCloudQuotationNumber(settings)
+        : nextCloudNumber(type);
+    },
+    enabled: !!type && !!settings,
+  });
   if (!type) return <div>Document type not found.</div>;
   if (!settings || next.isLoading || (from && source.isLoading)) return <div className="p-6 text-sm text-muted-foreground">Loading…</div>;
   if (from && !source.data)

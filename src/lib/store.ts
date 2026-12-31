@@ -1,13 +1,24 @@
 import type { Customer, DocumentRecord, Settings } from "./types";
 import { DEFAULT_SETTINGS } from "./defaults";
-import { computeTotals } from "./calc";
-import { cloudRows, cloudDocument, saveCloudDocument, removeCloudDocument, currentUser, copyLocalDocuments } from "./cloud-documents";
+import {
+  cloudRows,
+  cloudDocument,
+  cloudQuotationRows,
+  cloudQuotation,
+  saveCloudDocument,
+  saveCloudQuotation,
+  removeCloudDocument,
+  removeCloudQuotation,
+  currentUser,
+  copyLocalDocuments,
+  copyLocalQuotations,
+} from "./cloud-documents";
 import { validateDocument } from "./document-validation";
 import { poRepository, type PoRecord } from "./po-store";
 
 /**
- * Quotations, customers and settings stay local; invoices/DNs save to authenticated Cloud.
- * Use the backup / restore buttons in Company Settings to move data between computers.
+ * Quotations, invoices and delivery notes save to authenticated Cloud; customers and
+ * settings stay local. Use Company Settings backup/restore to move local data.
  */
 
 const DB_NAME = "ain-documents";
@@ -58,16 +69,50 @@ export async function listLocalDocuments(): Promise<DocumentRecord[]> {
   return (all ?? []).sort((a, b) => (b.updated_at || "").localeCompare(a.updated_at || ""));
 }
 export async function listDocuments(): Promise<DocumentRecord[]> {
-  const [local, remote] = await Promise.all([listLocalDocuments(), cloudRows()]);
-  const remoteIds = new Set(remote.map(r => r.id));
-  return [...local.filter(d => !remoteIds.has(d.id)), ...remote.filter(r => !r.deleted_at).map(r => ({ ...(r.data as unknown as DocumentRecord), cloud_saved: true, pdf_settings: r.pdf_settings as unknown as Settings }))].sort((a,b) => b.updated_at.localeCompare(a.updated_at));
+  const [local, remote, quotations] = await Promise.all([
+    listLocalDocuments(),
+    cloudRows(),
+    cloudQuotationRows(),
+  ]);
+  const remoteIds = new Set([...remote, ...quotations].map((record) => record.id));
+  const saved = [
+    ...remote.filter((record) => !record.deleted_at),
+    ...quotations.filter((record) => !record.deleted_at),
+  ].map((record) => ({
+    ...(record.data as unknown as DocumentRecord),
+    cloud_saved: true,
+    pdf_settings: record.pdf_settings as unknown as Settings,
+  }));
+  return [...local.filter((document) => !remoteIds.has(document.id)), ...saved].sort(
+    (a, b) => b.updated_at.localeCompare(a.updated_at),
+  );
 }
 export async function migrateLocalDocuments() {
-  const [local, remote, settings] = await Promise.all([listLocalDocuments(), cloudRows(), getSettings()]);
-  const ids = new Set(remote.map(r => r.id));
-  return copyLocalDocuments(local.filter(d => d.type !== "quotation" && !ids.has(d.id)), settings);
+  const [local, remote, quotations, settings] = await Promise.all([
+    listLocalDocuments(),
+    cloudRows(),
+    cloudQuotationRows(),
+    getSettings(),
+  ]);
+  const documentIds = new Set(remote.map((record) => record.id));
+  const quotationIds = new Set(quotations.map((record) => record.id));
+  const documentsToCopy = local.filter(
+    (document) => document.type !== "quotation" && !documentIds.has(document.id),
+  );
+  const quotationsToCopy = local.filter(
+    (document) => document.type === "quotation" && !quotationIds.has(document.id),
+  );
+  const [documentsCopied, quotationsCopied] = await Promise.all([
+    documentsToCopy.length ? copyLocalDocuments(documentsToCopy, settings) : Promise.resolve(0),
+    quotationsToCopy.length
+      ? copyLocalQuotations(quotationsToCopy, settings)
+      : Promise.resolve(0),
+  ]);
+  return documentsCopied + quotationsCopied;
 }
 export async function getDocument(id: string): Promise<DocumentRecord | null> {
+  const quotation = await cloudQuotation(id);
+  if (quotation !== undefined) return quotation;
   const remote = await cloudDocument(id);
   if (remote !== undefined) return remote;
   const d = await tx<DocumentRecord | undefined>("documents", "readonly", (s) => s.get(id) as IDBRequest<DocumentRecord | undefined>);
@@ -76,24 +121,27 @@ export async function getDocument(id: string): Promise<DocumentRecord | null> {
 export async function putDocument(doc: DocumentRecord): Promise<DocumentRecord> {
   const validation = validateDocument(doc);
   if (validation) throw new Error(validation);
-  if (doc.type !== "quotation") {
-    if (!(await currentUser())) throw new Error("Sign in to save invoices and delivery notes.");
-    const [local, remote] = await Promise.all([listLocalDocuments(), cloudRows()]);
-    const ids = new Set(remote.map(r => r.id));
-    if (local.some(d => d.type !== "quotation" && !ids.has(d.id))) throw new Error("Copy your existing local invoices and delivery notes from Dashboard Document History before saving. Their numbers must be reserved first.");
-    return saveCloudDocument(doc, doc.pdf_settings ?? await getSettings());
+  if (!(await currentUser())) {
+    throw new Error(`Sign in to save ${doc.type === "quotation" ? "quotations" : "invoices and delivery notes"}.`);
   }
-  const rec: DocumentRecord = {
-    ...doc,
-    totals: computeTotals(doc.items, doc.discount, doc.vat_enabled, doc.vat_rate),
-    updated_at: new Date().toISOString(),
-  };
-  await tx("documents", "readwrite", (s) => s.put(rec));
-  return rec;
+  if (doc.type === "quotation") {
+    return saveCloudQuotation(doc, doc.pdf_settings ?? await getSettings());
+  }
+  const [local, remote] = await Promise.all([listLocalDocuments(), cloudRows()]);
+  const ids = new Set(remote.map((record) => record.id));
+  if (local.some((document) => document.type !== "quotation" && !ids.has(document.id))) {
+    throw new Error(
+      "Copy your existing local invoices and delivery notes from Dashboard Document History before saving. Their numbers must be reserved first.",
+    );
+  }
+  return saveCloudDocument(doc, doc.pdf_settings ?? await getSettings());
 }
 export async function deleteDocument(id: string) {
   const d = await getDocument(id);
-  if (d?.cloud_saved) return removeCloudDocument(id);
+  if (d?.cloud_saved) {
+    if (d.type === "quotation") return removeCloudQuotation(id);
+    return removeCloudDocument(id);
+  }
   if (d && d.type !== "quotation") throw new Error("Copy this document to Cloud before deleting so its number remains reserved.");
   await tx("documents", "readwrite", (s) => s.delete(id));
 }

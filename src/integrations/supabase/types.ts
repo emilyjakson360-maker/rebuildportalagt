@@ -103,6 +103,48 @@ export type Database = {
         }
         Relationships: []
       }
+      cloud_quotations: {
+        Row: {
+          created_at: string
+          customer_name: string
+          data: NonNullable<Json>
+          deleted_at: string | null
+          document_date: string
+          id: string
+          owner_id: string
+          pdf_settings: NonNullable<Json>
+          serial_number: string
+          total: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          customer_name: string
+          data: NonNullable<Json>
+          deleted_at?: string | null
+          document_date: string
+          id: string
+          owner_id: string
+          pdf_settings: NonNullable<Json>
+          serial_number: string
+          total?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          customer_name?: string
+          data?: NonNullable<Json>
+          deleted_at?: string | null
+          document_date?: string
+          id?: string
+          owner_id?: string
+          pdf_settings?: NonNullable<Json>
+          serial_number?: string
+          total?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       document_sequences: {
         Row: {
           document_type: string
@@ -243,6 +285,7 @@ export type Database = {
     }
     Functions: {
       delete_cloud_document: { Args: { p_id: string }; Returns: undefined }
+      delete_cloud_quotation: { Args: { p_id: string }; Returns: undefined }
       document_number_label: {
         Args: { p_type: string; p_value: number }
         Returns: string
@@ -264,6 +307,10 @@ export type Database = {
         }[]
       }
       migrate_local_documents: {
+        Args: { p_documents: Json; p_settings: Json }
+        Returns: number
+      }
+      migrate_local_quotations: {
         Args: { p_documents: Json; p_settings: Json }
         Returns: number
       }
@@ -317,6 +364,10 @@ export type Database = {
           p_legacy?: boolean
           p_settings: Json
         }
+        Returns: Json
+      }
+      save_cloud_quotation: {
+        Args: { p_document: Json; p_legacy?: boolean; p_settings: Json }
         Returns: Json
       }
     }

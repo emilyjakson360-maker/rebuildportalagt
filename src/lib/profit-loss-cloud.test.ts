@@ -4,14 +4,25 @@ import { createProfitLossRecord, listProfitLossRecords } from "./profit-loss-clo
 
 const mocks = vi.hoisted(() => {
   const result = { data: [] as unknown[], error: null as null | { message: string } };
-  const existingResult = { data: [] as { id: string }[], error: null as null | { message: string } };
+  const existingResult = {
+    data: [] as { id: string }[],
+    error: null as null | { message: string },
+  };
   const existingChain = {
     abortSignal: vi.fn(),
-    then: (resolve: (value: typeof existingResult) => unknown) => Promise.resolve(existingResult).then(resolve),
+    then: (resolve: (value: typeof existingResult) => unknown) =>
+      Promise.resolve(existingResult).then(resolve),
   };
   const chain = {
-    select: vi.fn(), is: vi.fn(), order: vi.fn(), range: vi.fn(), in: vi.fn(),
-    upsert: vi.fn(), insert: vi.fn(), single: vi.fn(), abortSignal: vi.fn(),
+    select: vi.fn(),
+    is: vi.fn(),
+    order: vi.fn(),
+    range: vi.fn(),
+    in: vi.fn(),
+    upsert: vi.fn(),
+    insert: vi.fn(),
+    single: vi.fn(),
+    abortSignal: vi.fn(),
     then: (resolve: (value: typeof result) => unknown) => Promise.resolve(result).then(resolve),
   };
   return { chain, result, existingResult, existingChain, from: vi.fn() };
@@ -19,9 +30,15 @@ const mocks = vi.hoisted(() => {
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: mocks.from } }));
 
 const record = {
-  id: "shared-record", customer_name: "Shared Customer", invoice_number: "SHARED-001",
-  po_number: "", invoice_date: "2026-12-02", invoice_amount: 1000, costs: [500, 200, 100],
-  created_at: "2026-12-02T00:00:00Z", updated_at: "2026-12-02T00:00:00Z",
+  id: "shared-record",
+  customer_name: "Shared Customer",
+  invoice_number: "SHARED-001",
+  po_number: "",
+  invoice_date: "2026-12-02",
+  invoice_amount: 1000,
+  costs: [500, 200, 100],
+  created_at: "2026-12-02T00:00:00Z",
+  updated_at: "2026-12-02T00:00:00Z",
 };
 
 beforeEach(() => {
@@ -47,12 +64,30 @@ describe("shared Cloud financial records", () => {
     expect(mocks.chain.range).toHaveBeenCalledWith(0, 499);
   });
 
+  it("loads every active record across database pages", async () => {
+    const allRecords = Array.from({ length: 501 }, (_, index) => ({
+      ...record,
+      id: `shared-record-${index}`,
+    }));
+    mocks.chain.range.mockImplementation((start: number, end: number) => {
+      mocks.result.data = allRecords.slice(start, end + 1);
+      return mocks.chain;
+    });
+
+    expect(await listProfitLossRecords()).toEqual(allRecords);
+    expect(mocks.chain.range).toHaveBeenNthCalledWith(1, 0, 499);
+    expect(mocks.chain.range).toHaveBeenNthCalledWith(2, 500, 999);
+  });
+
   it("imports existing browser data once without overwriting shared edits or deleting the backup", async () => {
     localStorage.setItem(PROFIT_LOSS_STORAGE_KEY, JSON.stringify([record]));
     await listProfitLossRecords();
     mocks.existingResult.data = [{ id: record.id }];
     await listProfitLossRecords();
-    expect(mocks.chain.upsert).toHaveBeenCalledExactlyOnceWith([record], { onConflict: "id", ignoreDuplicates: true });
+    expect(mocks.chain.upsert).toHaveBeenCalledExactlyOnceWith([record], {
+      onConflict: "id",
+      ignoreDuplicates: true,
+    });
     expect(JSON.parse(localStorage.getItem(PROFIT_LOSS_STORAGE_KEY) ?? "[]")).toEqual([record]);
   });
 
@@ -60,7 +95,10 @@ describe("shared Cloud financial records", () => {
     localStorage.setItem(PROFIT_LOSS_STORAGE_KEY, JSON.stringify([record]));
     localStorage.setItem("ain_profit_loss_cloud_imported_ids", JSON.stringify([record.id]));
     await listProfitLossRecords();
-    expect(mocks.chain.upsert).toHaveBeenCalledExactlyOnceWith([record], { onConflict: "id", ignoreDuplicates: true });
+    expect(mocks.chain.upsert).toHaveBeenCalledExactlyOnceWith([record], {
+      onConflict: "id",
+      ignoreDuplicates: true,
+    });
   });
 
   it("does not overwrite or resurrect records already present in the database", async () => {
@@ -79,8 +117,14 @@ describe("shared Cloud financial records", () => {
   });
 
   it("saves new records in Cloud rather than adding browser-only data", async () => {
-    const input = { customer_name: "Shared Customer", invoice_number: "SHARED-002", po_number: "",
-      invoice_date: "2026-12-02", invoice_amount: 1000, costs: [500, 200, 100] };
+    const input = {
+      customer_name: "Shared Customer",
+      invoice_number: "SHARED-002",
+      po_number: "",
+      invoice_date: "2026-12-02",
+      invoice_amount: 1000,
+      costs: [500, 200, 100],
+    };
     await createProfitLossRecord(input);
     expect(mocks.chain.insert).toHaveBeenCalledWith(expect.objectContaining(input));
     expect(localStorage.getItem(PROFIT_LOSS_STORAGE_KEY)).toBeNull();
