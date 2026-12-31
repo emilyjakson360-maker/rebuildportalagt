@@ -645,24 +645,24 @@ function Dashboard() {
                 to="/create/$type"
                 params={{ type: DOC_SLUG[type] }}
                 search={{ from: undefined }}
-                className={`group relative flex items-center gap-3 overflow-hidden rounded-xl border bg-gradient-to-r p-3 transition-all hover:-translate-y-0.5 hover:shadow-card ${type === "quotation" ? "border-brand/25 from-brand/[0.20] via-brand/[0.07] to-card hover:border-brand/50" : type === "tax_invoice" ? "border-chart-1/25 from-chart-1/[0.16] via-chart-1/[0.05] to-card hover:border-chart-1/45" : "border-chart-3/25 from-chart-3/[0.15] via-chart-3/[0.05] to-card hover:border-chart-3/45"}`}
+                className="group relative flex items-center gap-3 overflow-hidden rounded-xl border border-white/10 bg-hero p-3 text-white shadow-sm transition-all hover:-translate-y-0.5 hover:border-brand/50 hover:shadow-card"
               >
                 <span
-                  className="absolute inset-y-2 left-0 w-0.5 rounded-r-full bg-brand opacity-0 transition-opacity group-hover:opacity-100"
+                  className="absolute inset-y-2 left-0 w-0.5 rounded-r-full bg-brand opacity-70"
                   aria-hidden
                 />
                 <span
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl shadow-sm transition-transform group-hover:scale-105 ${type === "quotation" ? "bg-brand/20 text-brand-foreground" : type === "tax_invoice" ? "bg-chart-1/15 text-chart-1" : "bg-chart-3/15 text-chart-3"}`}
-                >
+                  className="pointer-events-none absolute -right-7 -top-8 h-20 w-20 rounded-full border border-white/10 transition-colors group-hover:border-brand/20"
+                  aria-hidden
+                />
+                <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-brand shadow-sm transition-all group-hover:scale-105 group-hover:bg-brand/20">
                   <Icon className="h-4 w-4" />
                 </span>
-                <span className="min-w-0 flex-1">
+                <span className="relative min-w-0 flex-1">
                   <span className="block text-sm font-semibold">{DOC_LABEL[type]}</span>
-                  <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                    {detail}
-                  </span>
+                  <span className="mt-0.5 block truncate text-xs text-white/70">{detail}</span>
                 </span>
-                <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+                <ArrowRight className="relative h-4 w-4 shrink-0 text-white/60 transition-transform group-hover:translate-x-0.5 group-hover:text-brand" />
               </Link>
             ))}
           </div>
