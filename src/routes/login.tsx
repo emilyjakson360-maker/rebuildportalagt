@@ -1,6 +1,7 @@
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { AccountForm, useAccount } from "@/components/app/AccountControls";
-import { AccessStatusCard, AuthShell, Splash, useMinimumSplash } from "@/components/app/AccessGate";
+import { AccessStatusCard, AuthShell, Splash } from "@/components/app/AccessGate";
+import { useMinimumSplash } from "@/hooks/use-minimum-splash";
 
 export const Route = createFileRoute("/login")({
   ssr: false,

@@ -1,37 +1,13 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Navigate, Outlet, useRouterState } from "@tanstack/react-router";
 import { Clock, FileText, Loader2, ShieldCheck, ShieldX, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAccount, useSignOut } from "./AccountControls";
 import logo from "@/assets/ain-logo.png.asset.json";
+import { useMinimumSplash } from "@/hooks/use-minimum-splash";
 import type { MemberStatus } from "@/lib/workspace-access";
 
 const OPEN_PATHS = ["/login", "/auth", "/ain-control-access"];
-const MIN_SPLASH_DURATION_MS = 2500;
-
-export function useMinimumSplash(isLoading: boolean) {
-  const [showSplash, setShowSplash] = useState(isLoading);
-  const startedAt = useRef<number | null>(isLoading ? performance.now() : null);
-
-  useEffect(() => {
-    if (isLoading) {
-      startedAt.current ??= performance.now();
-      return;
-    }
-
-    if (startedAt.current === null) return;
-
-    const remaining = Math.max(0, MIN_SPLASH_DURATION_MS - (performance.now() - startedAt.current));
-    const timeout = window.setTimeout(() => {
-      startedAt.current = null;
-      setShowSplash(false);
-    }, remaining);
-
-    return () => window.clearTimeout(timeout);
-  }, [isLoading]);
-
-  return isLoading || showSplash;
-}
 
 export function AuthShell({
   children,
