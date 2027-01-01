@@ -83,8 +83,14 @@ function getLabeledValue(lines: string[], aliases: string[]): string {
     const line = lines[index]!;
     if (/^(?:customer\s+)?(?:purchase order|p\.?o\.?\s+confirmation)\b/i.test(line)) continue;
     const match = valuePattern.exec(line);
-    if (match?.[1]?.trim()) return match[1].trim();
+    if (match?.[1]?.trim()) {
+      if (aliases.includes("no") && /^\s*no\s+/i.test(line) && !/^\s*no\s*[:#-]/i.test(line)) {
+        continue;
+      }
+      return match[1].trim();
+    }
     if (emptyPattern.test(line)) {
+      if (aliases.includes("no") && /^\s*no\s*$/i.test(line)) continue;
       const next = lines[index + 1]?.trim();
       if (next && !/^[\w /.-]{1,32}\s*[:#]\s*/.test(next)) return next;
     }
@@ -154,6 +160,14 @@ function parseIsoDate(value: string): { date: string; ambiguous: boolean } {
 
 function detectSourceType(lines: string[]): PdfSourceType {
   const top = lines.slice(0, 14).join(" ").toLowerCase();
+  const purchaseOrderTitle = lines
+    .slice(0, 3)
+    .some((line) =>
+      /^(?:(?:customer\s+)?purchase\s+order|customer\s+p\.?o\.?|p\.?o\.?\s+confirmation|po\s+confirmation)\b/i.test(
+        line,
+      ),
+    );
+  if (purchaseOrderTitle) return "customer_po";
   if (/\b(?:tax\s+invoice|invoice)\b/.test(top)) return "tax_invoice";
   if (/\b(?:delivery\s+note|delivery\s+order)\b/.test(top)) return "delivery_note";
   if (/\b(?:quotation|quote)\b/.test(top)) return "quotation";
@@ -341,6 +355,142 @@ function extractItems(lines: string[], uncertainties: string[]): ExtractedPdfIte
   return items;
 }
 
+function getPurchaseOrderNumber(lines: string[]): string {
+  for (const line of lines) {
+    const match =
+      /\b(?:purchase\s+order|p\.?\s*o\.?)\s*(?:no\.?|number)\s*[:#-]?\s*([A-Z0-9][A-Z0-9/-]*)\b/i.exec(
+        line,
+      );
+    if (match?.[1]) return match[1];
+  }
+  return "";
+}
+
+function getPurchaseOrderReference(lines: string[]): string {
+  for (const line of lines) {
+    const match = /\bRF\s*ID\s*[:#-]?\s*([A-Z0-9][A-Z0-9/-]*)/i.exec(line);
+    if (match?.[1]) return match[1];
+  }
+  return getLabeledValue(lines, [
+    "rf id",
+    "rfid",
+    "reference id",
+    "reference number",
+    "reference no",
+    "reference",
+    "ref",
+  ]);
+}
+
+function getPurchaseOrderBillTo(lines: string[]): Partial<CustomerInfo> | null {
+  const billToHeader = lines.findIndex((line) =>
+    /\bbill\s+to\s+(?:location|company|address)\b/i.test(line),
+  );
+  if (billToHeader < 0) return null;
+
+  const trnIndex = lines.findIndex(
+    (line, index) => index > billToHeader && /^\s*TRN\s*[:#-]/i.test(line),
+  );
+  if (trnIndex < 0) return null;
+
+  let companyEnd = -1;
+  for (let index = trnIndex - 1; index > billToHeader; index--) {
+    if (/(?:\bL\.?L\.?C\.?|\b(?:FZE|FZC|PJSC|LTD|LIMITED|INC))\s*$/i.test(lines[index]!)) {
+      companyEnd = index;
+      break;
+    }
+  }
+  if (companyEnd < 0) return null;
+
+  let companyStart = companyEnd;
+  while (companyStart > billToHeader + 1) {
+    const previous = lines[companyStart - 1]!;
+    if (!/[A-Z]/.test(previous) || previous !== previous.toUpperCase()) break;
+    companyStart--;
+  }
+
+  const trn = /\bTRN\s*[:#-]\s*([A-Z0-9-]+)/i.exec(lines[trnIndex]!)?.[1] ?? "";
+  return {
+    company_name: lines.slice(companyStart, companyEnd + 1).join(" "),
+    address: lines.slice(companyEnd + 1, trnIndex).join("\n"),
+    trn,
+  };
+}
+
+function cleanPurchaseOrderDescription(value: string): string {
+  return value
+    .replace(/\bLogistics\s*-\s*Stores\b/gi, " ")
+    .replace(/\bLogistics\s*-\s*$/gi, " ")
+    .replace(/^\s*Stores\s*$/gim, " ")
+    .replace(/(\S)-[ \t]*\n[ \t]*(\S)/g, "$1-$2")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function extractPurchaseOrderItems(lines: string[], uncertainties: string[]): ExtractedPdfItem[] {
+  const rowStarts: { index: number; serial: string; sku: string }[] = [];
+  const rowStartPattern = /^\s*(\d{1,3})\s+([A-Z0-9][A-Z0-9-]{5,})\s+.*$/i;
+  lines.forEach((line, index) => {
+    const match = rowStartPattern.exec(line);
+    if (match) rowStarts.push({ index, serial: match[1]!, sku: match[2]! });
+  });
+  if (rowStarts.length === 0) return extractItems(lines, uncertainties);
+
+  const amount = String.raw`(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}`;
+  const unitPrice = String.raw`(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{3}`;
+  const tailPattern = new RegExp(
+    String.raw`(?:^|\s)(?<quantity>\d+(?:\.\d+)?)\s+(?<unit>[A-Za-z][A-Za-z0-9./-]*)\s+(?<unitPrice>${unitPrice})\s+${amount}(?:\s+${amount}){3}\s*$`,
+  );
+
+  return rowStarts.map(({ index, serial, sku }, rowIndex) => {
+    const nextStart = rowStarts[rowIndex + 1]?.index ?? lines.length;
+    const candidateLines = lines.slice(index, nextStart);
+    const footerIndex = candidateLines.findIndex(
+      (line) =>
+        FOOTER_START.test(line) || /^\(?this is a computer generated purchase order\b/i.test(line),
+    );
+    const rowText = candidateLines
+      .slice(0, footerIndex < 0 ? candidateLines.length : footerIndex)
+      .filter(
+        (line) =>
+          !/^---\s*page\s+\d+\s*---$/i.test(line) &&
+          !/^page\s+\d+\s+of\s+\d+$/i.test(line) &&
+          !/^\(?this is a computer generated purchase order\b/i.test(line),
+      )
+      .join("\n")
+      .replace(/(\d+\.\d)\s+(\d)(?=\s+[A-Za-z][A-Za-z0-9./-]*\s+\d[\d,]*\.\d{3}\b)/g, "$1$2");
+    const withoutSerialAndSku = rowText.replace(
+      new RegExp(`^\\s*${escapeRegex(serial)}\\s+${escapeRegex(sku)}\\s+`),
+      "",
+    );
+    const tail = tailPattern.exec(withoutSerialAndSku);
+    const description = cleanPurchaseOrderDescription(
+      tail ? withoutSerialAndSku.slice(0, tail.index) : withoutSerialAndSku,
+    );
+
+    if (!tail?.groups || !description) {
+      uncertainties.push(
+        `PO item row ${serial} could not be read reliably; verify its description, quantity, unit and unit price.`,
+      );
+      return {
+        description,
+        details: "",
+        quantity: "",
+        unit: "",
+        unit_price: "",
+      };
+    }
+
+    return {
+      description,
+      details: "",
+      quantity: tail.groups["quantity"]!,
+      unit: tail.groups["unit"]!,
+      unit_price: tail.groups["unitPrice"]!,
+    };
+  });
+}
+
 export function extractDocumentData(pages: string[]): PdfDocumentExtraction {
   const lines = pages
     .join("\n")
@@ -350,6 +500,65 @@ export function extractDocumentData(pages: string[]): PdfDocumentExtraction {
     .filter(Boolean);
   const sourceType = detectSourceType(lines);
   const uncertainties: string[] = [];
+  if (sourceType === "customer_po") {
+    const billTo = getPurchaseOrderBillTo(lines);
+    const fallbackTrn = getLabeledValue(lines, [
+      "bill to trn",
+      "customer trn",
+      "tax registration number",
+      "vat registration number",
+      "trn",
+      "vat no",
+    ]);
+    return {
+      sourceType,
+      targetType: null,
+      fields: {
+        ...EMPTY_FIELDS,
+        customer: {
+          ...EMPTY_CUSTOMER,
+          company_name:
+            billTo?.company_name ||
+            getLabeledValue(lines, [
+              "bill to company name",
+              "bill to company",
+              "customer name",
+              "company name",
+              "buyer",
+              "customer",
+            ]),
+          address:
+            billTo?.address ||
+            getLabeledValue(lines, [
+              "bill to complete address",
+              "bill to address",
+              "billing address",
+              "customer address",
+              "address",
+            ]),
+          trn: billTo?.trn || fallbackTrn,
+        },
+        po_number:
+          getPurchaseOrderNumber(lines) ||
+          getLabeledValue(lines, [
+            "purchase order number",
+            "purchase order no",
+            "customer po number",
+            "customer po no",
+            "p.o. number",
+            "p.o. no",
+            "po number",
+            "po no",
+            "lpo number",
+            "lpo no",
+          ]),
+        reference: getPurchaseOrderReference(lines),
+      },
+      items: extractPurchaseOrderItems(lines, uncertainties),
+      uncertainties: [...new Set(uncertainties)],
+    };
+  }
+
   const poNumber = getLabeledValue(lines, [
     "purchase order number",
     "purchase order no",
@@ -487,11 +696,10 @@ export function extractDocumentData(pages: string[]): PdfDocumentExtraction {
     validity: getLabeledValue(lines, ["validity", "valid until", "valid through"]),
   };
 
-  if (sourceType === "customer_po" && !fields.po_number) fields.po_number = fields.number;
-  if (!fields.reference && sourceType !== "customer_po") fields.reference = "";
+  if (!fields.reference) fields.reference = "";
 
   const items = extractItems(lines, uncertainties);
-  if (sourceType !== "unknown" && sourceType !== "customer_po") {
+  if (sourceType !== "unknown") {
     const directTarget = sourceType as DocType;
     return {
       sourceType,
@@ -515,7 +723,9 @@ export function getDocumentExtractionWarnings(extraction: PdfDocumentExtraction)
   const targetType = extraction.targetType;
   if (!extraction.fields.customer.company_name)
     warnings.push("Customer/company name was not found.");
-  if (!extraction.fields.date) warnings.push("A reliable document date was not found.");
+  if (extraction.sourceType !== "customer_po" && !extraction.fields.date) {
+    warnings.push("A reliable document date was not found.");
+  }
   if (
     extraction.sourceType === "customer_po"
       ? !extraction.fields.po_number
@@ -524,7 +734,11 @@ export function getDocumentExtractionWarnings(extraction: PdfDocumentExtraction)
     warnings.push("A reliable source document number was not found.");
   }
   if (extraction.items.length === 0) warnings.push("No item rows were extracted.");
-  if (targetType !== "delivery_note" && !extraction.fields.vat_enabled) {
+  if (
+    extraction.sourceType !== "customer_po" &&
+    targetType !== "delivery_note" &&
+    !extraction.fields.vat_enabled
+  ) {
     warnings.push("VAT status was not clear; the template default will be used.");
   }
   if (!targetType) warnings.push("Select a JSON target document type.");
@@ -603,12 +817,12 @@ export function getDocumentExtractionWarnings(extraction: PdfDocumentExtraction)
   if (extraction.sourceType === "customer_po" && targetType && extraction.fields.number) {
     warnings.push("The PO document number will not be used as the new document number.");
   }
-  if (
-    targetType === "tax_invoice" &&
-    extraction.sourceType === "customer_po" &&
-    extraction.fields.date
-  ) {
-    warnings.push("The PO date will not be used as the new invoice date.");
+  if (extraction.sourceType === "customer_po" && targetType && extraction.fields.date) {
+    warnings.push(
+      targetType === "tax_invoice"
+        ? "The PO date will not be used as the new invoice date."
+        : `The PO date will not be used as the new ${targetType.replace("_", " ")} date.`,
+    );
   }
   if (targetType === "tax_invoice" || targetType === "quotation") {
     if (extraction.items.some((item) => !item.unit_price)) {

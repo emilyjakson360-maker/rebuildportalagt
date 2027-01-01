@@ -77,7 +77,9 @@ export function buildDocumentJson(
   if (vatRate !== null) setIfSupported(output, "vat_rate", vatRate);
 
   const templateItems = output["items"];
-  if (Array.isArray(templateItems) && templateItems.length > 0 && extraction.items.length > 0) {
+  if (extraction.items.length === 0) {
+    output["items"] = [];
+  } else if (Array.isArray(templateItems) && templateItems.length > 0) {
     const defaultItem = templateItems[0] as Record<string, unknown>;
     const allowedKeys = Object.keys(defaultItem);
     output["items"] = extraction.items.map((item) => {

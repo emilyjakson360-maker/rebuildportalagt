@@ -1,0 +1,12 @@
+Local OCR assets
+
+- Tesseract.js worker and core are distributed under Apache License 2.0.
+  Their license texts are included beside this file.
+- English trained data comes from @tesseract.js-data/eng version 1.0.0.
+  The npm package metadata declares MIT; the upstream tessdata repository
+  provides the included Apache License 2.0 notice for the model source.
+  https://www.npmjs.com/package/@tesseract.js-data/eng
+- The compressed trained data is the 4.0.0_best_int model.
+
+The application loads these assets from its own origin. OCR does not fetch
+worker code, language data, or PDF contents from an external service.

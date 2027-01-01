@@ -110,7 +110,7 @@ describe("PDF extraction JSON mapping", () => {
 
     const output = buildDocumentJson(extraction, "delivery_note");
     const items = output["items"] as Record<string, unknown>[];
-    expect(items).toEqual([{ description: "", details: "", quantity: 1, unit: "Nos." }]);
+    expect(items).toEqual([]);
     expect(output["number"]).toBe("");
     expect(output["date"]).toBe("");
   });

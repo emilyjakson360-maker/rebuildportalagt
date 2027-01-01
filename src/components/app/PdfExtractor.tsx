@@ -7,7 +7,12 @@ import { PageHeader } from "@/components/app/PageHeader";
 import { Section } from "@/components/app/fields";
 import { PdfDataExtraction } from "@/components/app/PdfDataExtraction";
 import { DEFAULT_SETTINGS } from "@/lib/defaults";
-import { extractPdfText, type PdfExtractionProgress } from "@/lib/pdf/extract-text";
+import {
+  extractPdfPages,
+  retryPdfPageOcr,
+  type PdfExtractionProgress,
+  type PdfPageExtraction,
+} from "@/lib/pdf/extract-text";
 import type { Settings } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -31,21 +36,26 @@ export function PdfExtractor({ settings = DEFAULT_SETTINGS }: { settings?: Setti
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [pages, setPages] = useState<string[] | null>(null);
+  const [pageResults, setPageResults] = useState<PdfPageExtraction[] | null>(null);
   const [progress, setProgress] = useState<PdfExtractionProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [retryingPage, setRetryingPage] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
 
   function chooseFile(next: File | undefined) {
-    if (!next) return;
+    if (!next || busy) return;
     if (next.type !== "application/pdf" && !next.name.toLowerCase().endsWith(".pdf")) {
       setFile(null);
       setPages(null);
+      setPageResults(null);
+      setProgress(null);
       setError("Please choose a PDF file.");
       return;
     }
     setFile(next);
     setPages(null);
+    setPageResults(null);
     setProgress(null);
     setError(null);
   }
@@ -53,6 +63,7 @@ export function PdfExtractor({ settings = DEFAULT_SETTINGS }: { settings?: Setti
   function clear() {
     setFile(null);
     setPages(null);
+    setPageResults(null);
     setProgress(null);
     setError(null);
     if (inputRef.current) inputRef.current.value = "";
@@ -62,14 +73,62 @@ export function PdfExtractor({ settings = DEFAULT_SETTINGS }: { settings?: Setti
     if (!file || busy) return;
     setBusy(true);
     setPages(null);
+    setPageResults(null);
     setProgress(null);
     setError(null);
     try {
-      setPages(await extractPdfText(file, setProgress));
+      const results = await extractPdfPages(file, setProgress, (result) => {
+        setPageResults((current) => [...(current ?? []), result]);
+      });
+      setPageResults(results);
+      setPages(results.map((result) => result.text));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not extract text from this PDF.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function retryPage(pageNumber: number) {
+    if (!file || busy) return;
+    setBusy(true);
+    setRetryingPage(pageNumber);
+    setProgress(null);
+    setError(null);
+    try {
+      const result = await retryPdfPageOcr(file, pageNumber, setProgress);
+      setPageResults(
+        (current) =>
+          current?.map((page) => (page.pageNumber === pageNumber ? result : page)) ?? [result],
+      );
+      setPages((current) => {
+        if (!current) return current;
+        const updated = [...current];
+        updated[pageNumber - 1] = result.text;
+        return updated;
+      });
+    } catch (reason) {
+      const failed: PdfPageExtraction = {
+        pageNumber,
+        text: "",
+        source: "error",
+        error: `OCR retry failed on page ${pageNumber}: ${
+          reason instanceof Error ? reason.message : String(reason)
+        }`,
+      };
+      setPageResults(
+        (current) =>
+          current?.map((page) => (page.pageNumber === pageNumber ? failed : page)) ?? [failed],
+      );
+      setPages((current) => {
+        if (!current) return current;
+        const updated = [...current];
+        updated[pageNumber - 1] = "";
+        return updated;
+      });
+    } finally {
+      setBusy(false);
+      setRetryingPage(null);
     }
   }
 
@@ -80,14 +139,22 @@ export function PdfExtractor({ settings = DEFAULT_SETTINGS }: { settings?: Setti
   }
 
   const preview = pages ? formatPages(pages) : "";
-  const progressValue = progress ? (progress.currentPage / progress.totalPages) * 100 : 0;
+  const progressValue = progress
+    ? ((progress.currentPage - 1 + (progress.ocrProgress ?? 0.25)) / progress.totalPages) * 100
+    : 0;
+  const failedPages = pageResults?.filter((result) => result.source === "error") ?? [];
+  const lowConfidencePages =
+    pageResults?.filter(
+      (result) =>
+        result.source === "ocr" && result.confidence !== undefined && result.confidence < 60,
+    ) ?? [];
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-4 md:p-6">
       <PageHeader
         eyebrow="Tools"
         title="PDF to JSON Extractor"
-        description="Extract selectable text from a PDF locally in your browser. No file is uploaded."
+        description="Read selectable text and OCR scanned pages locally in your browser. No file is uploaded."
       />
 
       <Section title="Choose a PDF">
@@ -152,7 +219,15 @@ export function PdfExtractor({ settings = DEFAULT_SETTINGS }: { settings?: Setti
           <div className="mt-4 space-y-2" aria-live="polite">
             <p className="text-sm text-muted-foreground">
               {progress
-                ? `Extracting page ${progress.currentPage} of ${progress.totalPages}…`
+                ? progress.stage === "ocr"
+                  ? `OCR on page ${progress.currentPage} of ${progress.totalPages}${
+                      progress.ocrStatus ? ` · ${progress.ocrStatus}` : ""
+                    }${
+                      progress.ocrProgress === undefined
+                        ? "…"
+                        : ` · ${Math.round(progress.ocrProgress * 100)}%`
+                    }`
+                  : `Checking text on page ${progress.currentPage} of ${progress.totalPages}…`
                 : "Opening PDF…"}
             </p>
             <div
@@ -162,7 +237,9 @@ export function PdfExtractor({ settings = DEFAULT_SETTINGS }: { settings?: Setti
               aria-valuemax={100}
               aria-valuenow={progressValue}
               aria-valuetext={
-                progress ? `Page ${progress.currentPage} of ${progress.totalPages}` : "Opening PDF"
+                progress
+                  ? `${progress.stage === "ocr" ? "OCR" : "Text"} page ${progress.currentPage} of ${progress.totalPages}${progress.ocrStatus ? `, ${progress.ocrStatus}` : ""}`
+                  : "Opening PDF"
               }
               className="h-2 w-full overflow-hidden rounded-full bg-primary/20"
             >
@@ -188,8 +265,7 @@ export function PdfExtractor({ settings = DEFAULT_SETTINGS }: { settings?: Setti
           <Section title="Extracted Text">
             {pages.every((text) => !text.trim()) && (
               <p className="mb-3 text-sm text-muted-foreground">
-                No selectable text was found. Scanned PDFs require OCR, which is not part of this
-                step.
+                No readable text was extracted. Review failed pages below and retry OCR if needed.
               </p>
             )}
             <Textarea
@@ -201,8 +277,65 @@ export function PdfExtractor({ settings = DEFAULT_SETTINGS }: { settings?: Setti
             />
             <p className="mt-2 text-xs text-muted-foreground">
               {pages.length} {pages.length === 1 ? "page" : "pages"} processed. Page boundaries are
-              marked in the preview.
+              marked in the preview. Text-based pages skip OCR.
             </p>
+            {pageResults && (
+              <div className="mt-4 space-y-2" aria-label="Per-page OCR results">
+                {pageResults.map((result) => (
+                  <div
+                    key={result.pageNumber}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm"
+                  >
+                    <div>
+                      <p className="font-medium">Page {result.pageNumber}</p>
+                      <p className="text-muted-foreground">
+                        {result.source === "text"
+                          ? "Selectable text used"
+                          : result.source === "ocr"
+                            ? `OCR completed · confidence ${Math.round(result.confidence ?? 0)}%`
+                            : result.error}
+                      </p>
+                      {result.source === "ocr" &&
+                        result.confidence !== undefined &&
+                        result.confidence < 60 && (
+                          <p className="text-amber-700">
+                            Low OCR confidence. Verify this page before generating JSON.
+                          </p>
+                        )}
+                    </div>
+                    {result.source === "error" && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => retryPage(result.pageNumber)}
+                      >
+                        {retryingPage === result.pageNumber ? (
+                          <Loader2 className="animate-spin" aria-hidden />
+                        ) : (
+                          <RotateCcw aria-hidden />
+                        )}
+                        Retry OCR
+                      </Button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+            {(failedPages.length > 0 || lowConfidencePages.length > 0) && (
+              <Alert variant={failedPages.length > 0 ? "destructive" : "default"} className="mt-4">
+                <AlertCircle className="h-4 w-4" aria-hidden />
+                <AlertTitle>Review OCR results</AlertTitle>
+                <AlertDescription>
+                  {failedPages.length > 0 &&
+                    `OCR could not read page${failedPages.length === 1 ? "" : "s"} ${failedPages.map((page) => page.pageNumber).join(", ")}. Retry those pages or review them manually.`}
+                  {failedPages.length > 0 && lowConfidencePages.length > 0 ? " " : ""}
+                  {lowConfidencePages.length > 0 &&
+                    `Low confidence on page${lowConfidencePages.length === 1 ? "" : "s"} ${lowConfidencePages.map((page) => page.pageNumber).join(", ")}; verify the text before generating JSON.`}
+                </AlertDescription>
+              </Alert>
+            )}
           </Section>
           <PdfDataExtraction pages={pages} settings={settings} />
         </>
