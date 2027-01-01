@@ -63,10 +63,12 @@ export function ProfitLossRecordDialog({
   open,
   onOpenChange,
   record,
+  recordLabel = "Profit & Loss Record",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   record: ProfitLossRecord | null;
+  recordLabel?: string;
 }) {
   const [form, setForm] = useState<FormState>(blankForm);
   const [error, setError] = useState("");
@@ -110,7 +112,9 @@ export function ProfitLossRecordDialog({
       setError("Enter a valid invoice date.");
       return null;
     }
-    const numericValues = [form.invoice_amount, ...form.costs].map((value) => (value.trim() ? Number(value) : 0));
+    const numericValues = [form.invoice_amount, ...form.costs].map((value) =>
+      value.trim() ? Number(value) : 0,
+    );
     if (numericValues.some((value) => !Number.isFinite(value) || value < 0)) {
       setError("Invoice amount and every cost must be a valid number of zero or greater.");
       return null;
@@ -135,10 +139,10 @@ export function ProfitLossRecordDialog({
     try {
       if (record) {
         await updateRecord.mutateAsync({ id: record.id, input });
-        toast.success("Profit & Loss record updated.");
+        toast.success(`${recordLabel} updated.`);
       } else {
         await createRecord.mutateAsync(input);
-        toast.success("Profit & Loss record added.");
+        toast.success(`${recordLabel} added.`);
       }
       onOpenChange(false);
     } catch (caught) {
@@ -152,7 +156,7 @@ export function ProfitLossRecordDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto p-4 sm:p-6">
         <DialogHeader>
-          <DialogTitle>{record ? "Edit Profit & Loss Record" : "Add Profit & Loss Record"}</DialogTitle>
+          <DialogTitle>{record ? `Edit ${recordLabel}` : `Add ${recordLabel}`}</DialogTitle>
           <DialogDescription>
             Internal financial tracking only. This does not create or change a tax invoice document.
           </DialogDescription>
@@ -184,7 +188,11 @@ export function ProfitLossRecordDialog({
                 placeholder="Optional PO reference"
               />
             </Field>
-            <Field label="Invoice Date" htmlFor="pl-invoice-date" hint="Today is selected automatically for new records.">
+            <Field
+              label="Invoice Date"
+              htmlFor="pl-invoice-date"
+              hint="Today is selected automatically for new records."
+            >
               <Input
                 id="pl-invoice-date"
                 type="date"
@@ -192,7 +200,11 @@ export function ProfitLossRecordDialog({
                 onChange={(event) => setField("invoice_date", event.target.value)}
               />
             </Field>
-            <Field label="Invoice Amount (AED)" htmlFor="pl-invoice-amount" className="sm:col-span-2">
+            <Field
+              label="Invoice Amount (AED)"
+              htmlFor="pl-invoice-amount"
+              className="sm:col-span-2"
+            >
               <Input
                 id="pl-invoice-amount"
                 inputMode="decimal"
@@ -208,20 +220,29 @@ export function ProfitLossRecordDialog({
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h3 className="text-sm font-semibold text-primary">Cost Items</h3>
-                <p className="text-xs text-muted-foreground">Blank fields count as zero. Add as many additional costs as needed.</p>
+                <p className="text-xs text-muted-foreground">
+                  Blank fields count as zero. Add as many additional costs as needed.
+                </p>
               </div>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => setForm((current) => ({ ...current, costs: [...current.costs, ""] }))}
+                onClick={() =>
+                  setForm((current) => ({ ...current, costs: [...current.costs, ""] }))
+                }
               >
                 <Plus className="h-4 w-4" /> Add cost
               </Button>
             </div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {form.costs.map((cost, index) => (
-                <Field key={index} label={index < 3 ? `Cost ${index + 1} (AED)` : `Additional Cost ${index - 2} (AED)`}>
+                <Field
+                  key={index}
+                  label={
+                    index < 3 ? `Cost ${index + 1} (AED)` : `Additional Cost ${index - 2} (AED)`
+                  }
+                >
                   <div className="flex gap-2">
                     <Input
                       aria-label={index < 3 ? `Cost ${index + 1}` : `Additional Cost ${index - 2}`}
@@ -262,17 +283,33 @@ export function ProfitLossRecordDialog({
               ["Margin", formatPercent(calculation.margin)],
             ].map(([label, value]) => (
               <div key={label}>
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</p>
-                <p className={`tabular mt-1 text-sm font-semibold ${label === "Profit / Loss" && calculation.profit < 0 ? "text-destructive" : "text-foreground"}`}>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  {label}
+                </p>
+                <p
+                  className={`tabular mt-1 text-sm font-semibold ${label === "Profit / Loss" && calculation.profit < 0 ? "text-destructive" : "text-foreground"}`}
+                >
                   {value}
                 </p>
               </div>
             ))}
           </div>
 
-          {error && <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
+          {error && (
+            <p
+              role="alert"
+              className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive"
+            >
+              {error}
+            </p>
+          )}
           <DialogFooter className="gap-2">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={saving}
+            >
               Cancel
             </Button>
             <Button type="submit" variant="brand" disabled={saving}>

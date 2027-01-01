@@ -432,7 +432,12 @@ function FinancialRecordsPage() {
         </DialogContent>
       </Dialog>
 
-      <ProfitLossRecordDialog open={editorOpen} onOpenChange={setEditorOpen} record={editing} />
+      <ProfitLossRecordDialog
+        open={editorOpen}
+        onOpenChange={setEditorOpen}
+        record={editing}
+        recordLabel="Financial Record"
+      />
 
       <AlertDialog
         open={deleting !== null}
