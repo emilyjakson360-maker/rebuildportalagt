@@ -10,8 +10,15 @@ import {
 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Section } from "@/components/app/fields";
-import { extractDocumentData, getDocumentExtractionWarnings } from "@/lib/pdf/document-extraction";
+import { Field, Section } from "@/components/app/fields";
+import { Input } from "@/components/ui/input";
+import { DOC_LABEL, type DocType } from "@/lib/types";
+import {
+  extractDocumentData,
+  getDocumentExtractionWarnings,
+  type ExtractedPdfItem,
+  type PdfDocumentExtraction,
+} from "@/lib/pdf/document-extraction";
 import { stringifyDocumentJson } from "@/lib/pdf/document-json";
 import { extractPdfPages, type PdfExtractionProgress } from "@/lib/pdf/extract-text";
 import { importDocumentJson } from "@/lib/json-import";
@@ -21,8 +28,9 @@ import { cn } from "@/lib/utils";
 const STEPS = [
   { id: "reading", label: "Reading PDF" },
   { id: "extracting", label: "Extracting PO Details" },
-  { id: "generating", label: "Generating JSON" },
-  { id: "preparing", label: "Preparing Quotation Data" },
+  { id: "generating", label: "Generating Document Data" },
+  { id: "validating", label: "Validating Extracted Data" },
+  { id: "preparing", label: "Preparing Document" },
 ] as const;
 
 type Step = (typeof STEPS)[number]["id"];
@@ -43,6 +51,122 @@ function formatFileSize(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
+function parsePoNumber(value: string): number | null {
+  const cleaned = value.trim();
+  if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(cleaned)) return null;
+  const parsed = Number(cleaned.replace(/,/g, ""));
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+}
+
+function findIncompleteItems(items: ExtractedPdfItem[]): { index: number; fields: string[] }[] {
+  return items.flatMap((item, index) => {
+    const fields: string[] = [];
+    if (!item.description.trim()) fields.push("Description");
+    if (parsePoNumber(item.quantity) === null) fields.push("Quantity");
+    if (!item.unit.trim()) fields.push("Unit (UOM)");
+    if (parsePoNumber(item.unit_price) === null) fields.push("Unit Price");
+    return fields.length > 0 ? [{ index, fields }] : [];
+  });
+}
+
+function validateGeneratedItems(
+  jsonText: string,
+  extraction: PdfDocumentExtraction,
+  type: DocType,
+): string | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch {
+    return "Generated document data was not valid JSON.";
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return "Generated document data must be a JSON object.";
+  }
+  const rawItems = (parsed as Record<string, unknown>)["items"];
+  if (!Array.isArray(rawItems) || rawItems.length !== extraction.items.length) {
+    return "The generated item list does not match the extracted PO rows.";
+  }
+
+  for (const [index, extracted] of extraction.items.entries()) {
+    const rawItem = rawItems[index];
+    if (!rawItem || typeof rawItem !== "object" || Array.isArray(rawItem)) {
+      return `Generated PO item ${index + 1} is not a valid item object.`;
+    }
+    const item = rawItem as Record<string, unknown>;
+    if (
+      item["description"] !== extracted.description ||
+      item["quantity"] !== parsePoNumber(extracted.quantity) ||
+      item["unit"] !== extracted.unit.trim()
+    ) {
+      return `Generated PO item ${index + 1} does not match its extracted description, quantity, or unit.`;
+    }
+    if (type === "delivery_note") {
+      if (Object.prototype.hasOwnProperty.call(item, "unit_price")) {
+        return `Generated Delivery Note item ${index + 1} must not contain a unit price.`;
+      }
+    } else if (item["unit_price"] !== parsePoNumber(extracted.unit_price)) {
+      return `Generated PO item ${index + 1} does not contain its extracted unit price.`;
+    }
+  }
+  return null;
+}
+
+function preserveUnmappedValues(jsonText: string, type: DocType): string {
+  const output = JSON.parse(jsonText) as Record<string, unknown>;
+  const documentFields: Record<DocType, string[]> = {
+    quotation: [
+      "number",
+      "date",
+      "validity",
+      "reference",
+      "show_contact",
+      "discount",
+      "vat_enabled",
+      "vat_rate",
+      "terms",
+      "notes",
+    ],
+    delivery_note: [
+      "number",
+      "date",
+      "quotation_ref",
+      "delivery_address",
+      "show_contact",
+      "received_by",
+      "delivered_by",
+      "notes",
+    ],
+    tax_invoice: [
+      "number",
+      "date",
+      "quotation_ref",
+      "po_label",
+      "project_label",
+      "project_id",
+      "due_date",
+      "show_contact",
+      "discount",
+      "vat_enabled",
+      "vat_rate",
+      "payment_terms",
+      "notes",
+    ],
+  };
+  for (const key of documentFields[type]) output[key] = "";
+
+  const customer = output["customer"];
+  if (customer && typeof customer === "object" && !Array.isArray(customer)) {
+    const mappedCustomer = customer as Record<string, unknown>;
+    for (const key of Object.keys(mappedCustomer)) {
+      if (key !== "company_name" && key !== "address" && key !== "trn") {
+        mappedCustomer[key] = "";
+      }
+    }
+  }
+  return JSON.stringify(output, null, 2);
+}
+
 export function PurchaseOrderPdfImport({ currentDoc, settings, onApplyJson }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -52,6 +176,7 @@ export function PurchaseOrderPdfImport({ currentDoc, settings, onApplyJson }: Pr
   const [pdfProgress, setPdfProgress] = useState<PdfExtractionProgress | null>(null);
   const [status, setStatus] = useState("");
   const [jsonText, setJsonText] = useState("");
+  const [extraction, setExtraction] = useState<PdfDocumentExtraction | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [summary, setSummary] = useState<{
     poNumber: string;
@@ -73,6 +198,7 @@ export function PurchaseOrderPdfImport({ currentDoc, settings, onApplyJson }: Pr
     setPdfProgress(null);
     setStatus("");
     setJsonText("");
+    setExtraction(null);
     setWarnings([]);
     setSummary(null);
     setError(null);
@@ -86,6 +212,7 @@ export function PurchaseOrderPdfImport({ currentDoc, settings, onApplyJson }: Pr
     setPdfProgress(null);
     setStatus("");
     setJsonText("");
+    setExtraction(null);
     setWarnings([]);
     setSummary(null);
     setError(null);
@@ -99,6 +226,78 @@ export function PurchaseOrderPdfImport({ currentDoc, settings, onApplyJson }: Pr
     chooseFile(event.dataTransfer.files[0]);
   }
 
+  async function prepareDocumentData(extracted: PdfDocumentExtraction) {
+    const targetType = currentDoc.type;
+    const documentExtraction = {
+      ...extracted,
+      targetType,
+      fields:
+        targetType === "delivery_note"
+          ? { ...extracted.fields, reference: extracted.fields.po_number }
+          : extracted.fields,
+    };
+    setWarnings([
+      ...new Set([
+        ...getDocumentExtractionWarnings(documentExtraction),
+        ...extracted.uncertainties,
+      ]),
+    ]);
+
+    setStep("generating");
+    setStatus(`Creating ${DOC_LABEL[targetType]} data with its existing template…`);
+    await yieldToBrowser();
+    const generatedJson = preserveUnmappedValues(
+      stringifyDocumentJson(documentExtraction, targetType, settings),
+      targetType,
+    );
+
+    setStep("validating");
+    setStatus(`Validating every PO item and the existing ${DOC_LABEL[targetType]} structure…`);
+    await yieldToBrowser();
+    const incompleteItems = findIncompleteItems(extracted.items);
+    if (incompleteItems.length > 0) {
+      setStep(null);
+      setStatus("");
+      return;
+    }
+    const itemError = validateGeneratedItems(generatedJson, extracted, targetType);
+    if (itemError) throw new Error(itemError);
+
+    const imported = importDocumentJson(generatedJson, currentDoc);
+    if (!imported.ok) {
+      throw new Error(
+        `${DOC_LABEL[targetType]} data could not be validated: ${imported.errors.join(" ")}`,
+      );
+    }
+
+    setStep("preparing");
+    setStatus(`Preparing data for the ${DOC_LABEL[targetType]} form…`);
+    await yieldToBrowser();
+    setJsonText(generatedJson);
+    setSummary({
+      poNumber: extracted.fields.po_number,
+      companyName: extracted.fields.customer.company_name,
+      itemCount: extracted.items.length,
+    });
+    setStep(null);
+    setStatus("");
+  }
+
+  async function continuePreparation() {
+    if (!extraction || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await prepareDocumentData(extraction);
+    } catch (reason) {
+      setError(
+        reason instanceof Error ? reason.message : "The Purchase Order data could not be prepared.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function processPdf() {
     if (!file || busy) return;
     setBusy(true);
@@ -106,6 +305,7 @@ export function PurchaseOrderPdfImport({ currentDoc, settings, onApplyJson }: Pr
     setPdfProgress(null);
     setStatus("Opening the PDF locally in your browser…");
     setJsonText("");
+    setExtraction(null);
     setWarnings([]);
     setSummary(null);
     setError(null);
@@ -149,35 +349,13 @@ export function PurchaseOrderPdfImport({ currentDoc, settings, onApplyJson }: Pr
         throw new Error("No Purchase Order line items were detected in this PDF.");
       }
 
-      const quotationExtraction = { ...extraction, targetType: "quotation" as const };
-      setWarnings([
-        ...new Set([
-          ...getDocumentExtractionWarnings(quotationExtraction),
-          ...extraction.uncertainties,
-        ]),
-      ]);
-
-      setStep("generating");
-      setStatus("Creating quotation JSON with the existing document template…");
-      await yieldToBrowser();
-      const generatedJson = stringifyDocumentJson(quotationExtraction, "quotation", settings);
-
-      setStep("preparing");
-      setStatus("Checking the generated data with the existing quotation importer…");
-      await yieldToBrowser();
-      const imported = importDocumentJson(generatedJson, currentDoc);
-      if (!imported.ok) {
-        throw new Error(`Quotation data could not be prepared: ${imported.errors.join(" ")}`);
+      setExtraction(extraction);
+      if (findIncompleteItems(extraction.items).length > 0) {
+        setStep(null);
+        setStatus("");
+        return;
       }
-
-      setJsonText(generatedJson);
-      setSummary({
-        poNumber: extraction.fields.po_number,
-        companyName: extraction.fields.customer.company_name,
-        itemCount: extraction.items.length,
-      });
-      setStep(null);
-      setStatus("");
+      await prepareDocumentData(extraction);
     } catch (reason) {
       setError(
         reason instanceof Error ? reason.message : "The Purchase Order PDF could not be processed.",
@@ -187,7 +365,7 @@ export function PurchaseOrderPdfImport({ currentDoc, settings, onApplyJson }: Pr
     }
   }
 
-  function applyToQuotation() {
+  function applyToDocument() {
     if (!jsonText || busy || applied) return;
     const applyError = onApplyJson(jsonText);
     if (applyError) {
@@ -198,6 +376,28 @@ export function PurchaseOrderPdfImport({ currentDoc, settings, onApplyJson }: Pr
     setError(null);
   }
 
+  function updateItemField(
+    index: number,
+    key: "description" | "quantity" | "unit" | "unit_price",
+    value: string,
+  ) {
+    setExtraction((current) =>
+      current
+        ? {
+            ...current,
+            items: current.items.map((item, itemIndex) =>
+              itemIndex === index ? { ...item, [key]: value } : item,
+            ),
+          }
+        : current,
+    );
+    setError(null);
+    setJsonText("");
+    setSummary(null);
+    setApplied(false);
+  }
+
+  const incompleteItems = extraction ? findIncompleteItems(extraction.items) : [];
   const pdfProgressValue = pdfProgress
     ? Math.min(
         100,
@@ -222,8 +422,8 @@ export function PurchaseOrderPdfImport({ currentDoc, settings, onApplyJson }: Pr
     <Section title="Import from PO PDF">
       <div className="space-y-4">
         <p className="text-sm text-muted-foreground">
-          Extract a Purchase Order locally and review the prepared quotation data before applying
-          it. The PDF stays in this browser.
+          Extract a Purchase Order locally and review the prepared document data before applying it.
+          The PDF stays in this browser.
         </p>
 
         <div
@@ -361,12 +561,95 @@ export function PurchaseOrderPdfImport({ currentDoc, settings, onApplyJson }: Pr
           </Alert>
         )}
 
+        {extraction && !jsonText && !busy && (
+          <div className="space-y-4 rounded-lg border bg-background p-4">
+            {incompleteItems.length > 0 && (
+              <>
+                <Alert>
+                  <AlertCircle className="h-4 w-4" aria-hidden />
+                  <AlertTitle>Some PO items need review</AlertTitle>
+                  <AlertDescription>
+                    Apply is unavailable until every item has a readable description, quantity,
+                    unit, and unit price. Correct the flagged values below; no defaults will be
+                    inserted.
+                  </AlertDescription>
+                </Alert>
+                <div className="space-y-3">
+                  {incompleteItems.map(({ index, fields }) => {
+                    const item = extraction.items[index]!;
+                    return (
+                      <div key={index} className="rounded-lg border border-amber-500/40 p-3">
+                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                          <p className="font-medium">PO item {index + 1} needs review</p>
+                          <p className="text-sm text-amber-800">
+                            Missing or unreadable: {fields.join(", ")}
+                          </p>
+                        </div>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <Field label="Description" htmlFor={`po-item-${index + 1}-description`}>
+                            <Input
+                              id={`po-item-${index + 1}-description`}
+                              value={item.description}
+                              onChange={(event) =>
+                                updateItemField(index, "description", event.currentTarget.value)
+                              }
+                            />
+                          </Field>
+                          <Field label="Quantity" htmlFor={`po-item-${index + 1}-quantity`}>
+                            <Input
+                              id={`po-item-${index + 1}-quantity`}
+                              inputMode="decimal"
+                              value={item.quantity}
+                              onChange={(event) =>
+                                updateItemField(index, "quantity", event.currentTarget.value)
+                              }
+                            />
+                          </Field>
+                          <Field label="Unit (UOM)" htmlFor={`po-item-${index + 1}-unit`}>
+                            <Input
+                              id={`po-item-${index + 1}-unit`}
+                              value={item.unit}
+                              onChange={(event) =>
+                                updateItemField(index, "unit", event.currentTarget.value)
+                              }
+                            />
+                          </Field>
+                          <Field label="Unit Price" htmlFor={`po-item-${index + 1}-unit-price`}>
+                            <Input
+                              id={`po-item-${index + 1}-unit-price`}
+                              inputMode="decimal"
+                              value={item.unit_price}
+                              onChange={(event) =>
+                                updateItemField(index, "unit_price", event.currentTarget.value)
+                              }
+                            />
+                          </Field>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+            <Button
+              type="button"
+              onClick={continuePreparation}
+              disabled={busy || incompleteItems.length > 0}
+            >
+              {busy ? <Loader2 className="animate-spin" aria-hidden /> : <Check aria-hidden />}
+              Generate Document Data
+            </Button>
+          </div>
+        )}
+
         {jsonText && summary && (
           <div className="space-y-4 rounded-lg border border-emerald-600/30 bg-emerald-600/5 p-4">
             <div className="flex items-start gap-3">
               <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" aria-hidden />
               <div>
-                <p className="font-semibold text-emerald-800">Quotation data is ready</p>
+                <p className="font-semibold text-emerald-800">
+                  {DOC_LABEL[currentDoc.type]} data is ready
+                </p>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {summary.companyName || "Customer not identified"}
                   {summary.poNumber ? ` · PO ${summary.poNumber}` : ""}
@@ -389,12 +672,15 @@ export function PurchaseOrderPdfImport({ currentDoc, settings, onApplyJson }: Pr
             )}
             {applied && (
               <p role="status" className="text-sm font-medium text-emerald-800">
-                PO data applied to the quotation. Review the form and totals before saving.
+                PO data applied to the {DOC_LABEL[currentDoc.type].toLowerCase()}. Review the form
+                and totals before saving.
               </p>
             )}
-            <Button type="button" onClick={applyToQuotation} disabled={applied}>
+            <Button type="button" onClick={applyToDocument} disabled={applied}>
               <Check aria-hidden />
-              {applied ? "Applied to Quotation" : "Apply to Quotation"}
+              {applied
+                ? `Applied to ${DOC_LABEL[currentDoc.type]}`
+                : `Apply to ${DOC_LABEL[currentDoc.type]}`}
             </Button>
           </div>
         )}

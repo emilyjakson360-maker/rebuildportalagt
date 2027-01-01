@@ -405,6 +405,7 @@ function cleanPurchaseOrderDescription(value: string): string {
   return value
     .replace(/\bLogistics\s*-\s*Stores\b/gi, " ")
     .replace(/\bLogistics\s*-\s*$/gi, " ")
+    .replace(/\bCIVIL\s+PROJECT\s+WORKS\b/gi, " ")
     .replace(/^\s*Stores\s*$/gim, " ")
     .replace(/(\S)-[ \t]*\n[ \t]*(\S)/g, "$1-$2")
     .replace(/\s+/g, " ")
@@ -414,6 +415,14 @@ function cleanPurchaseOrderDescription(value: string): string {
 function extractPurchaseOrderItems(lines: string[], uncertainties: string[]): ExtractedPdfItem[] {
   const rowStarts: { index: number; serial: string; sku: string }[] = [];
   const rowStartPattern = /^\s*(\d{1,3})\s+([A-Z0-9][A-Z0-9-]{5,})\s+.*$/i;
+  const repeatedPageHeaders = new Set<string>();
+  lines.forEach((line, index) => {
+    if (!/^page\s+\d+\s+of\s+\d+$/i.test(line)) return;
+    const followingLine = lines[index + 1];
+    if (followingLine && !rowStartPattern.test(followingLine)) {
+      repeatedPageHeaders.add(followingLine);
+    }
+  });
   lines.forEach((line, index) => {
     const match = rowStartPattern.exec(line);
     if (match) rowStarts.push({ index, serial: match[1]!, sku: match[2]! });
@@ -423,7 +432,7 @@ function extractPurchaseOrderItems(lines: string[], uncertainties: string[]): Ex
   const amount = String.raw`(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}`;
   const unitPrice = String.raw`(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{3}`;
   const tailPattern = new RegExp(
-    String.raw`(?:^|\s)(?<quantity>\d+(?:\.\d+)?)\s+(?<unit>[A-Za-z][A-Za-z0-9./-]*)\s+(?<unitPrice>${unitPrice})\s+${amount}(?:\s+${amount}){3}\s*$`,
+    String.raw`(?:^|\s)(?<quantity>\d+(?:\.\d+)?)\s+(?<unit>[A-Za-z][A-Za-z0-9./-]*)\s+(?<unitPrice>${unitPrice})\s+${amount}(?:\s+${amount}){2,3}\s*$`,
   );
 
   return rowStarts.map(({ index, serial, sku }, rowIndex) => {
@@ -439,6 +448,7 @@ function extractPurchaseOrderItems(lines: string[], uncertainties: string[]): Ex
         (line) =>
           !/^---\s*page\s+\d+\s*---$/i.test(line) &&
           !/^page\s+\d+\s+of\s+\d+$/i.test(line) &&
+          !repeatedPageHeaders.has(line) &&
           !/^\(?this is a computer generated purchase order\b/i.test(line),
       )
       .join("\n")

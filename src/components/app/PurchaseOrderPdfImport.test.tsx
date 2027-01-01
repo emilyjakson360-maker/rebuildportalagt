@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PurchaseOrderPdfImport } from "./PurchaseOrderPdfImport";
 import { blankDocument, DEFAULT_SETTINGS } from "@/lib/defaults";
+import { computeTotals } from "@/lib/calc";
 import { importDocumentJson } from "@/lib/json-import";
 import {
   extractPdfPages,
@@ -41,76 +42,145 @@ function makePages(): PdfPageExtraction[] {
   return [{ pageNumber: 1, text: purchaseOrderText, source: "text" }];
 }
 
-describe("Purchase Order PDF import in Create Quotation", () => {
+describe("Purchase Order PDF import in document creation", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     extractPdfPagesMock.mockResolvedValue(makePages());
   });
 
-  it("generates quotation JSON and only fills the form after Apply is clicked", async () => {
-    const current = {
-      ...blankDocument("quotation", DEFAULT_SETTINGS),
-      number: "QT-2027-001",
-      reference: "Existing reference",
-    };
-    let applied: DocumentRecord | null = null;
-    const onApplyJson = vi.fn((jsonText: string) => {
-      const result = importDocumentJson(jsonText, current);
-      if (!result.ok) return result.errors.join(" ");
-      applied = result.doc;
-      return null;
-    });
-    const file = new File(["%PDF-1.7\nsample"], "purchase-order.pdf", {
-      type: "application/pdf",
-    });
+  it.each(["quotation", "delivery_note", "tax_invoice"] as const)(
+    "generates the correct %s JSON and only fills the form after Apply is clicked",
+    async (type) => {
+      const current = {
+        ...blankDocument(type, DEFAULT_SETTINGS),
+        number: "DOC-2027-001",
+        date: "2027-01-02",
+        due_date: "2027-02-02",
+        reference: "Existing reference",
+        discount: 25,
+        vat_enabled: false,
+        vat_rate: 0,
+      };
+      const importedDocuments: DocumentRecord[] = [];
+      const generatedJsonValues: string[] = [];
+      const onApplyJson = vi.fn((jsonText: string) => {
+        generatedJsonValues.push(jsonText);
+        const result = importDocumentJson(jsonText, current);
+        if (!result.ok) return result.errors.join(" ");
+        importedDocuments.push(result.doc);
+        return null;
+      });
+      const file = new File(["%PDF-1.7\nsample"], "purchase-order.pdf", {
+        type: "application/pdf",
+      });
 
-    render(
-      <PurchaseOrderPdfImport
-        currentDoc={current}
-        settings={DEFAULT_SETTINGS}
-        onApplyJson={onApplyJson}
-      />,
-    );
-    fireEvent.change(screen.getByLabelText("Purchase Order PDF file"), {
-      target: { files: [file] },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Extract PO Data" }));
+      render(
+        <PurchaseOrderPdfImport
+          currentDoc={current}
+          settings={DEFAULT_SETTINGS}
+          onApplyJson={onApplyJson}
+        />,
+      );
+      fireEvent.change(screen.getByLabelText("Purchase Order PDF file"), {
+        target: { files: [file] },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Extract PO Data" }));
 
-    const applyButton = await screen.findByRole("button", { name: "Apply to Quotation" });
-    expect(applyButton).toBeEnabled();
-    expect(onApplyJson).not.toHaveBeenCalled();
-    expect(applied).toBeNull();
-    expect(screen.getByText(/PO PO9728-0017340 · 2 items/)).toBeInTheDocument();
+      const documentLabel =
+        type === "quotation"
+          ? "Quotation"
+          : type === "delivery_note"
+            ? "Delivery Note"
+            : "Tax Invoice";
+      const applyButton = await screen.findByRole("button", {
+        name: `Apply to ${documentLabel}`,
+      });
+      expect(applyButton).toBeEnabled();
+      expect(onApplyJson).not.toHaveBeenCalled();
+      expect(importedDocuments).toHaveLength(0);
+      expect(screen.getByText(/PO PO9728-0017340 · 2 items/)).toBeInTheDocument();
 
-    fireEvent.click(applyButton);
+      fireEvent.click(applyButton);
 
-    await waitFor(() => expect(onApplyJson).toHaveBeenCalledOnce());
-    expect(onApplyJson).toHaveBeenCalledWith(expect.stringContaining('"type": "quotation"'));
-    expect(applied).toMatchObject({
-      number: "QT-2027-001",
-      reference: "Existing reference",
-      customer: {
-        company_name: "A G FACILITIES SOLUTIONS FOR BUILDING MAINTENANCE L.L.C",
-        address: "Office 24, Dubai",
-        trn: "100249806900003",
-      },
-      items: [
-        {
-          description: "Copper cable, 4mm",
-          quantity: 2,
-          unit: "PCS",
-          unit_price: 10,
+      await waitFor(() => expect(onApplyJson).toHaveBeenCalledOnce());
+      expect(onApplyJson).toHaveBeenCalledWith(expect.stringContaining(`"type": "${type}"`));
+      const generatedJson = generatedJsonValues[0];
+      if (!generatedJson) throw new Error("The generated JSON was not passed to the importer.");
+      const generated = JSON.parse(generatedJson) as Record<string, unknown>;
+      expect(generated).toMatchObject({
+        number: "",
+        date: "",
+        customer: {
+          company_name: "A G FACILITIES SOLUTIONS FOR BUILDING MAINTENANCE L.L.C",
+          address: "Office 24, Dubai",
+          contact_person: "",
+          email: "",
+          phone: "",
         },
-        {
-          description: "Wall switch, white",
-          quantity: 3,
-          unit: "EA",
-          unit_price: 4.5,
+      });
+      if (type !== "delivery_note") {
+        expect(generated).toMatchObject({ discount: "", vat_enabled: "", vat_rate: "" });
+      } else {
+        expect(generated).not.toHaveProperty("discount");
+        expect(generated).not.toHaveProperty("vat_enabled");
+        expect(generated).not.toHaveProperty("vat_rate");
+      }
+      expect((generated["customer"] as Record<string, unknown>)["trn"]).toBe(
+        type === "delivery_note" ? undefined : "100249806900003",
+      );
+      expect(generated["reference"]).toBe(type === "quotation" ? "" : "PO9728-0017340");
+      const generatedItems = generated["items"] as Record<string, unknown>[];
+      expect(generatedItems).toHaveLength(2);
+      expect(generatedItems[0]).toMatchObject({
+        description: "Copper cable, 4mm",
+        quantity: 2,
+        unit: "PCS",
+      });
+      if (type === "delivery_note") {
+        expect(generatedItems[0]).not.toHaveProperty("unit_price");
+      } else {
+        expect(generatedItems[0]).toHaveProperty("unit_price", 10);
+      }
+      expect(generated).not.toHaveProperty("subtotal");
+      expect(generated).not.toHaveProperty("grand_total");
+      const applied = importedDocuments[0];
+      if (!applied) throw new Error("The JSON importer did not return a document.");
+      expect(applied).toMatchObject({
+        number: "DOC-2027-001",
+        date: "2027-01-02",
+        due_date: "2027-02-02",
+        reference: type === "quotation" ? "Existing reference" : "PO9728-0017340",
+        discount: 25,
+        vat_enabled: false,
+        vat_rate: 0,
+        customer: {
+          company_name: "A G FACILITIES SOLUTIONS FOR BUILDING MAINTENANCE L.L.C",
+          address: "Office 24, Dubai",
+          ...(type === "delivery_note" ? {} : { trn: "100249806900003" }),
         },
-      ],
-    });
-    expect(screen.getByRole("status")).toHaveTextContent("PO data applied to the quotation.");
-  });
+        items: [
+          {
+            description: "Copper cable, 4mm",
+            quantity: 2,
+            unit: "PCS",
+            unit_price: type === "delivery_note" ? 0 : 10,
+          },
+          {
+            description: "Wall switch, white",
+            quantity: 3,
+            unit: "EA",
+            unit_price: type === "delivery_note" ? 0 : 4.5,
+          },
+        ],
+      });
+      expect(applied.totals).toEqual(
+        computeTotals(applied.items, applied.discount, applied.vat_enabled, applied.vat_rate),
+      );
+      expect(screen.getByRole("status")).toHaveTextContent(
+        `PO data applied to the ${documentLabel.toLowerCase()}.`,
+      );
+    },
+  );
 
   it("shows measured PDF/OCR progress and blocks reset while extraction is running", async () => {
     let finishExtraction: ((pages: PdfPageExtraction[]) => void) | undefined;
@@ -142,9 +212,7 @@ describe("Purchase Order PDF import in Create Quotation", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Extract PO Data" }));
 
-    expect(
-      await screen.findByText("Reading scanned page 1 of 2 · recognizing text"),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Page 1 of 2 · OCR 40%")).toBeInTheDocument();
     expect(screen.getByRole("progressbar", { name: "PO PDF processing progress" })).toHaveAttribute(
       "aria-valuenow",
       "20",
@@ -172,4 +240,57 @@ describe("Purchase Order PDF import in Create Quotation", () => {
     );
     expect(screen.queryByRole("button", { name: "Apply to Quotation" })).not.toBeInTheDocument();
   });
+
+  it.each(["quotation", "tax_invoice"] as const)(
+    "flags incomplete source fields and lets the user correct them before applying to a %s",
+    async (type) => {
+      extractPdfPagesMock.mockResolvedValue([
+        {
+          pageNumber: 1,
+          text: purchaseOrderText.replace("2\nPCS 10.000", "PCS 10.000"),
+          source: "text",
+        },
+      ]);
+      const onApplyJson = vi.fn(() => null);
+      render(
+        <PurchaseOrderPdfImport
+          currentDoc={blankDocument(type, DEFAULT_SETTINGS)}
+          settings={DEFAULT_SETTINGS}
+          onApplyJson={onApplyJson}
+        />,
+      );
+      fireEvent.change(screen.getByLabelText("Purchase Order PDF file"), {
+        target: {
+          files: [new File(["%PDF-1.7\nsample"], "incomplete-po.pdf", { type: "application/pdf" })],
+        },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Extract PO Data" }));
+
+      expect(await screen.findByText("PO item 1 needs review")).toBeInTheDocument();
+      expect(
+        screen.getByText("Missing or unreadable: Quantity, Unit (UOM), Unit Price"),
+      ).toBeInTheDocument();
+      expect(screen.getByLabelText("Quantity")).toHaveValue("");
+      expect(screen.getByLabelText("Unit (UOM)")).toHaveValue("");
+      expect(screen.getByLabelText("Unit Price")).toHaveValue("");
+      expect(screen.getByRole("button", { name: "Generate Document Data" })).toBeDisabled();
+      const documentLabel = type === "quotation" ? "Quotation" : "Tax Invoice";
+      expect(
+        screen.queryByRole("button", { name: `Apply to ${documentLabel}` }),
+      ).not.toBeInTheDocument();
+
+      fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "2" } });
+      fireEvent.change(screen.getByLabelText("Unit (UOM)"), { target: { value: "PCS" } });
+      fireEvent.change(screen.getByLabelText("Unit Price"), { target: { value: "10.000" } });
+      expect(screen.getByRole("button", { name: "Generate Document Data" })).toBeEnabled();
+      fireEvent.click(screen.getByRole("button", { name: "Generate Document Data" }));
+
+      const applyButton = await screen.findByRole("button", {
+        name: `Apply to ${documentLabel}`,
+      });
+      expect(onApplyJson).not.toHaveBeenCalled();
+      fireEvent.click(applyButton);
+      await waitFor(() => expect(onApplyJson).toHaveBeenCalledOnce());
+    },
+  );
 });

@@ -311,6 +311,51 @@ describe("local PDF document text extraction", () => {
     expect(getDocumentExtractionWarnings(result)).toContain("Select a JSON target document type.");
   });
 
+  it("extracts complete rows when PO tables have three post-price amount columns", () => {
+    const result = extractDocumentData([
+      [
+        "CUSTOMER PURCHASE ORDER",
+        "Bill To Location",
+        "A G FACILITIES SOLUTIONS L.L.C",
+        "Office 24, Dubai",
+        "TRN: 100249806900003",
+        "PO No. PO-THREE-AMOUNTS",
+        "Sl. No Item Number Description Instruction Type Remeasure Type Qty UOM Unit Price Amount Excl. VAT Tax Amt Total Amount",
+        "1 SKU123456 Bench Saw Bench Saw (Model: X-100) CIVIL",
+        "PROJECT WORKS",
+        "1 Nos. 3,300.000 3,300.00 165.00 3,465.00",
+      ].join("\n"),
+      [
+        "Page 2 of 2",
+        "AG Power LLC, Dubai",
+        "2 SKU123457 Cable Drum Copper cable, 4mm (Length: 30m) CIVIL PROJECT WORKS",
+        "2 PCS 1,250.750 2,501.50 125.08 2,626.58",
+      ].join("\n"),
+    ]);
+
+    expect(result.items).toHaveLength(2);
+    expect(result.items).toEqual([
+      {
+        description: "Bench Saw Bench Saw (Model: X-100)",
+        details: "",
+        quantity: "1",
+        unit: "Nos.",
+        unit_price: "3,300.000",
+      },
+      {
+        description: "Cable Drum Copper cable, 4mm (Length: 30m)",
+        details: "",
+        quantity: "2",
+        unit: "PCS",
+        unit_price: "1,250.750",
+      },
+    ]);
+    expect(
+      result.items.some(({ description }) => description.includes("CIVIL PROJECT WORKS")),
+    ).toBe(false);
+    expect(result.uncertainties).toEqual([]);
+  });
+
   it.each(alGhurairBillToVersions)(
     "extracts only the $name PO fields and all 38 ordered item rows",
     ({ addressLines, address }) => {

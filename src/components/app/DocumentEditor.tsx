@@ -69,11 +69,11 @@ export function DocumentEditor({ initial, settings, isNew, autoNumber }: Props) 
   const setItem = (id: string, patch: Partial<LineItem>) =>
     setDoc((d) => ({ ...d, items: d.items.map((it) => (it.id === id ? { ...it, ...patch } : it)) }));
   const importDoc = (next: DocumentRecord) => setDoc(current => ({ ...next, number: current.cloud_saved ? current.number : next.number, automatic_number: current.cloud_saved || next.number !== current.number ? false : current.automatic_number === true }));
-  const applyQuotationJson = (jsonText: string): string | null => {
+  const applyGeneratedJson = (jsonText: string): string | null => {
     const result = importDocumentJson(jsonText, doc);
     if (!result.ok) return result.errors.join(" ");
     importDoc(result.doc);
-    toast.success("Purchase Order data applied to the quotation.");
+    toast.success(`Purchase Order data applied to the ${DOC_LABEL[doc.type].toLowerCase()}.`);
     return null;
   };
   const moveItem = (idx: number, dir: -1 | 1) =>
@@ -504,12 +504,12 @@ export function DocumentEditor({ initial, settings, isNew, autoNumber }: Props) 
         <p className="mt-2 text-xs text-muted-foreground">Same logo, signature and stamp · A4 print-ready · Applied to preview, PDF and email attachment.</p>
       </Section>
 
-      {isNew && doc.type === "quotation" && (
+      {isNew && (
         <div className="mb-4">
           <PurchaseOrderPdfImport
             currentDoc={doc}
             settings={settings}
-            onApplyJson={applyQuotationJson}
+            onApplyJson={applyGeneratedJson}
           />
         </div>
       )}
