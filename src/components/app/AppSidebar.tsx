@@ -9,6 +9,7 @@ import {
   Users,
   Settings,
   ShieldCheck,
+  ScanText,
 } from "lucide-react";
 import { useAccount } from "./AccountControls";
 import {
@@ -106,6 +107,25 @@ export function AppSidebar() {
                   <Link to="/documents" onClick={close}>
                     <FolderOpen className="h-4 w-4" />
                     <span>All Documents</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+        <SidebarGroup>
+          <SidebarGroupLabel>Tools</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={path === "/pdf-extractor"}
+                  tooltip="PDF to JSON Extractor"
+                >
+                  <Link to="/pdf-extractor" onClick={close}>
+                    <ScanText className="h-4 w-4" />
+                    <span>PDF to JSON Extractor</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>

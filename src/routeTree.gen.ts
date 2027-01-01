@@ -15,6 +15,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as CustomersRouteImport } from './routes/customers'
 import { Route as FinancialRecordsRouteImport } from './routes/financial-records'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as PdfExtractorRouteImport } from './routes/pdf-extractor'
 import { Route as ProfitlossRouteImport } from './routes/profitloss'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as CreateTypeRouteImport } from './routes/create.$type'
@@ -50,6 +51,11 @@ const FinancialRecordsRoute = FinancialRecordsRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PdfExtractorRoute = PdfExtractorRouteImport.update({
+  id: '/pdf-extractor',
+  path: '/pdf-extractor',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProfitlossRoute = ProfitlossRouteImport.update({
@@ -90,6 +96,7 @@ export interface FileRoutesByFullPath {
   '/customers': typeof CustomersRoute
   '/financial-records': typeof FinancialRecordsRoute
   '/login': typeof LoginRoute
+  '/pdf-extractor': typeof PdfExtractorRoute
   '/profitloss': typeof ProfitlossRoute
   '/settings': typeof SettingsRoute
   '/create/$type': typeof CreateTypeRoute
@@ -104,6 +111,7 @@ export interface FileRoutesByTo {
   '/customers': typeof CustomersRoute
   '/financial-records': typeof FinancialRecordsRoute
   '/login': typeof LoginRoute
+  '/pdf-extractor': typeof PdfExtractorRoute
   '/profitloss': typeof ProfitlossRoute
   '/settings': typeof SettingsRoute
   '/create/$type': typeof CreateTypeRoute
@@ -119,6 +127,7 @@ export interface FileRoutesById {
   '/customers': typeof CustomersRoute
   '/financial-records': typeof FinancialRecordsRoute
   '/login': typeof LoginRoute
+  '/pdf-extractor': typeof PdfExtractorRoute
   '/profitloss': typeof ProfitlossRoute
   '/settings': typeof SettingsRoute
   '/create/$type': typeof CreateTypeRoute
@@ -135,6 +144,7 @@ export interface FileRouteTypes {
     | '/customers'
     | '/financial-records'
     | '/login'
+    | '/pdf-extractor'
     | '/profitloss'
     | '/settings'
     | '/create/$type'
@@ -149,6 +159,7 @@ export interface FileRouteTypes {
     | '/customers'
     | '/financial-records'
     | '/login'
+    | '/pdf-extractor'
     | '/profitloss'
     | '/settings'
     | '/create/$type'
@@ -163,6 +174,7 @@ export interface FileRouteTypes {
     | '/customers'
     | '/financial-records'
     | '/login'
+    | '/pdf-extractor'
     | '/profitloss'
     | '/settings'
     | '/create/$type'
@@ -178,6 +190,7 @@ export interface RootRouteChildren {
   CustomersRoute: typeof CustomersRoute
   FinancialRecordsRoute: typeof FinancialRecordsRoute
   LoginRoute: typeof LoginRoute
+  PdfExtractorRoute: typeof PdfExtractorRoute
   ProfitlossRoute: typeof ProfitlossRoute
   SettingsRoute: typeof SettingsRoute
   CreateTypeRoute: typeof CreateTypeRoute
@@ -228,6 +241,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pdf-extractor': {
+      id: '/pdf-extractor'
+      path: '/pdf-extractor'
+      fullPath: '/pdf-extractor'
+      preLoaderRoute: typeof PdfExtractorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/profitloss': {
@@ -282,6 +302,7 @@ const rootRouteChildren: RootRouteChildren = {
   CustomersRoute: CustomersRoute,
   FinancialRecordsRoute: FinancialRecordsRoute,
   LoginRoute: LoginRoute,
+  PdfExtractorRoute: PdfExtractorRoute,
   ProfitlossRoute: ProfitlossRoute,
   SettingsRoute: SettingsRoute,
   CreateTypeRoute: CreateTypeRoute,

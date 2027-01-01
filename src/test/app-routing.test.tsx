@@ -24,6 +24,14 @@ describe("App routing", () => {
     expect(matches.at(-1)?.routeId).toBe("/profitloss");
   });
 
+  it("matches the standalone PDF extractor page", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+
+    const matches = router.matchRoutes("/pdf-extractor");
+
+    expect(matches.at(-1)?.routeId).toBe("/pdf-extractor");
+  });
+
   it("matches the Supabase sign-in page", () => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
 
