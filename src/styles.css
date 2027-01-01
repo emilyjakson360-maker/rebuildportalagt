@@ -236,6 +236,19 @@
   }
 }
 
+.po-pdf-progress-indeterminate {
+  animation: po-pdf-progress 1.4s ease-in-out infinite;
+}
+
+@keyframes po-pdf-progress {
+  from {
+    transform: translateX(-120%);
+  }
+  to {
+    transform: translateX(240%);
+  }
+}
+
 .splash-screen {
   background: var(--gradient-hero);
 }
@@ -317,6 +330,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .po-pdf-progress-indeterminate {
+    animation: none;
+  }
+
   .splash-particle,
   .splash-loading-dot {
     animation: none;

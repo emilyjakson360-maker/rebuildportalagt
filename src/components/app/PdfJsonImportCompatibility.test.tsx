@@ -77,7 +77,7 @@ const purchaseOrderText = [
   "Email: amina@example.test",
   "Phone: 0501234567",
   "TRN: 123456789",
-  "Reference: RFQ-PO-22",
+  "RF ID: R-000099387",
   "Quotation Reference: QT-PO-17",
   "Delivery Address: Unit 5, Sharjah",
   "Project ID: PROJECT-PO-7",
@@ -270,14 +270,14 @@ describe("PDF-generated JSON through the existing import dialog", () => {
         expect(actual?.vat_rate).toBe(5);
         expect(items[0]).toHaveProperty("unit_price", 25);
       } else if (type === "quotation") {
-        expect(actual?.reference).toBe("RFQ-PO-22");
+        expect(actual?.reference).toBe("");
         expect(actual?.terms).toBe(blankDocument("quotation", DEFAULT_SETTINGS).terms);
         expect(actual?.vat_enabled).toBe(true);
         expect(actual?.vat_rate).toBe(5);
         expect(generated).not.toHaveProperty("number", "CPO-88");
         expect(items[0]).toHaveProperty("unit_price", 25);
       } else {
-        expect(actual?.reference).toBe("RFQ-PO-22");
+        expect(actual?.reference).toBe("");
         expect(actual?.vat_enabled).toBe(false);
         expect(generated).not.toHaveProperty("vat_enabled");
         expect(generated).not.toHaveProperty("vat_rate");

@@ -366,22 +366,6 @@ function getPurchaseOrderNumber(lines: string[]): string {
   return "";
 }
 
-function getPurchaseOrderReference(lines: string[]): string {
-  for (const line of lines) {
-    const match = /\bRF\s*ID\s*[:#-]?\s*([A-Z0-9][A-Z0-9/-]*)/i.exec(line);
-    if (match?.[1]) return match[1];
-  }
-  return getLabeledValue(lines, [
-    "rf id",
-    "rfid",
-    "reference id",
-    "reference number",
-    "reference no",
-    "reference",
-    "ref",
-  ]);
-}
-
 function getPurchaseOrderBillTo(lines: string[]): Partial<CustomerInfo> | null {
   const billToHeader = lines.findIndex((line) =>
     /\bbill\s+to\s+(?:location|company|address)\b/i.test(line),
@@ -552,7 +536,6 @@ export function extractDocumentData(pages: string[]): PdfDocumentExtraction {
             "lpo number",
             "lpo no",
           ]),
-        reference: getPurchaseOrderReference(lines),
       },
       items: extractPurchaseOrderItems(lines, uncertainties),
       uncertainties: [...new Set(uncertainties)],

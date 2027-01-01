@@ -160,6 +160,71 @@ function alGhurairPageRows(rows: PurchaseOrderRow[], startingSerial: number): st
     .join("\n");
 }
 
+const alGhurairBillToVersions = [
+  {
+    name: "December reference",
+    addressLines: [
+      "AG House 6th Floor, Salah u Din",
+      "Street Deira",
+      "DXB",
+      "United Arab Emirates",
+    ],
+    address: "AG House 6th Floor, Salah u Din\nStreet Deira\nDXB\nUnited Arab Emirates",
+  },
+  {
+    name: "attached November PDF",
+    addressLines: [
+      "AG house Building, 6th floor, Salah",
+      "Al Din, Deira Dubai",
+      "DXB",
+      "United Arab Emirates",
+    ],
+    address: "AG house Building, 6th floor, Salah\nAl Din, Deira Dubai\nDXB\nUnited Arab Emirates",
+  },
+] as const;
+
+function makeAlGhurairPages(addressLines: readonly string[]): string[] {
+  const header = [
+    "PURCHASE ORDER",
+    "Supplier Name   Ship/Deliver To Client   Bill To Location",
+    "Ain General Trading",
+    "LLC, 1ST",
+    "SHJ",
+    "United Arab Emirates",
+    "Dubai",
+    "United Arab Emirates",
+    "Name: Khawar Farooq",
+    "Location: DXB",
+    "Phone:056 4120 074",
+    "A G FACILITIES SOLUTIONS FOR",
+    "BUILDING MAINTENANCE L.L.C",
+    ...addressLines,
+    "TRN: 100249806900003",
+    "PO No. PO9728-0017340 Date 17 Nov 2026",
+    "Payment Terms 30 Days",
+    "RF ID R-000099387 Entity Number 9728",
+    "Sl. No Item Number Description Department Qty UOM Unit Price Discount Amount Tax Amt Total Amount",
+  ].join("\n");
+
+  return [
+    [header, alGhurairPageRows(alGhurairRows.slice(0, 14), 1)].join("\n"),
+    ["Page 2 of 10", alGhurairPageRows(alGhurairRows.slice(14, 31), 15)].join("\n"),
+    [
+      "Page 3 of 10",
+      alGhurairPageRows(alGhurairRows.slice(31), 32),
+      "This is a computer generated purchase order and requires no signature",
+      "Total Amount (excl. VAT)",
+      "45,113.13",
+      "Tax Amount",
+      "2,255.67",
+      "Grand Total",
+      "47,368.80",
+      "Additional Information:",
+      "General Terms and Conditions",
+    ].join("\n"),
+  ];
+}
+
 function normalizeExpectedPoDescription(value: string): string {
   return value
     .replace(/(\S)-[ \t]*\n[ \t]*(\S)/g, "$1-$2")
@@ -246,122 +311,42 @@ describe("local PDF document text extraction", () => {
     expect(getDocumentExtractionWarnings(result)).toContain("Select a JSON target document type.");
   });
 
-  it("extracts only Al Ghurair PO bill-to data and all 38 ordered item rows", () => {
-    const header = [
-      "PURCHASE ORDER",
-      "Supplier Name   Ship/Deliver To Client   Bill To Location",
-      "Ain General Trading",
-      "LLC, 1ST",
-      "SHJ",
-      "United Arab Emirates",
-      "Dubai",
-      "United Arab Emirates",
-      "Name: Khawar Farooq",
-      "Location: DXB",
-      "Phone:056 4120 074",
-      "A G FACILITIES SOLUTIONS FOR",
-      "BUILDING MAINTENANCE L.L.C",
-      "AG House 6th Floor, Salah u Din",
-      "Street Deira",
-      "DXB",
-      "United Arab Emirates",
-      "TRN: 100249806900003",
-      "PO No. PO9728-0017340 Date 17 Nov 2026",
-      "Payment Terms 30 Days",
-      "RF ID R-000099387 Entity Number 9728",
-      "Sl. No Item Number Description Department Qty UOM Unit Price Discount Amount Tax Amt Total Amount",
-    ].join("\n");
-    const pages = [
-      [header, alGhurairPageRows(alGhurairRows.slice(0, 14), 1)].join("\n"),
-      ["Page 2 of 10", alGhurairPageRows(alGhurairRows.slice(14, 31), 15)].join("\n"),
-      [
-        "Page 3 of 10",
-        alGhurairPageRows(alGhurairRows.slice(31), 32),
-        "This is a computer generated purchase order and requires no signature",
-        "Total Amount (excl. VAT)",
-        "45,113.13",
-        "Tax Amount",
-        "2,255.67",
-        "Grand Total",
-        "47,368.80",
-        "Additional Information:",
-        "General Terms and Conditions",
-      ].join("\n"),
-    ];
+  it.each(alGhurairBillToVersions)(
+    "extracts only the $name PO fields and all 38 ordered item rows",
+    ({ addressLines, address }) => {
+      const result = extractDocumentData(makeAlGhurairPages(addressLines));
 
-    const result = extractDocumentData(pages);
-
-    expect(result.sourceType).toBe("customer_po");
-    expect(result.targetType).toBeNull();
-    expect(result.fields).toMatchObject({
-      number: "",
-      date: "",
-      po_number: "PO9728-0017340",
-      reference: "R-000099387",
-      payment_terms: "",
-      discount: "",
-      vat_enabled: "",
-      vat_rate: "",
-      terms: "",
-      notes: "",
-      customer: {
-        company_name: "A G FACILITIES SOLUTIONS FOR BUILDING MAINTENANCE L.L.C",
-        address: "AG House 6th Floor, Salah u Din\nStreet Deira\nDXB\nUnited Arab Emirates",
-        trn: "100249806900003",
-        contact_person: "",
-        email: "",
-        phone: "",
-      },
-    });
-    expect(result.items).toHaveLength(38);
-    expect(result.items[37]).toMatchObject({
-      quantity: "2.00",
-      unit: "SET",
-      unit_price: "451.090",
-    });
-    expect(result.uncertainties).toEqual([]);
-    expect(
-      result.items.map(({ description, quantity, unit, unit_price }) => ({
-        description,
-        quantity,
-        unit,
-        unit_price,
-      })),
-    ).toEqual(
-      alGhurairRows.map(([, description, quantity, unit, unit_price]) => ({
-        description: normalizeExpectedPoDescription(description),
-        quantity,
-        unit,
-        unit_price,
-      })),
-    );
-    expect(
-      result.items.some(({ description }) => /9610034958|Logistics|Stores/.test(description)),
-    ).toBe(false);
-
-    for (const type of DOC_TYPES) {
-      const current = blankDocument(type, DEFAULT_SETTINGS);
-      const output = buildDocumentJson(result, type);
-      const template = jsonTemplate(type, current);
-      const outputItems = output["items"] as Record<string, unknown>[];
-      const outputCustomer = output["customer"] as Record<string, unknown>;
-
-      expect(Object.keys(output)).toEqual(Object.keys(template));
-      expect(output["reference"]).toBe(type === "tax_invoice" ? "PO9728-0017340" : "R-000099387");
-      expect(outputCustomer).toMatchObject({
-        company_name: "A G FACILITIES SOLUTIONS FOR BUILDING MAINTENANCE L.L.C",
-        address: "AG House 6th Floor, Salah u Din\nStreet Deira\nDXB\nUnited Arab Emirates",
+      expect(result.sourceType).toBe("customer_po");
+      expect(result.targetType).toBeNull();
+      expect(result.fields).toMatchObject({
+        number: "",
+        date: "",
+        po_number: "PO9728-0017340",
+        reference: "",
+        payment_terms: "",
+        discount: "",
+        vat_enabled: "",
+        vat_rate: "",
+        terms: "",
+        notes: "",
+        customer: {
+          company_name: "A G FACILITIES SOLUTIONS FOR BUILDING MAINTENANCE L.L.C",
+          address,
+          trn: "100249806900003",
+          contact_person: "",
+          email: "",
+          phone: "",
+        },
       });
-      if (type !== "delivery_note") {
-        expect(outputCustomer["trn"]).toBe("100249806900003");
-      }
-      expect(output).not.toHaveProperty("po_number");
-      expect(output).not.toHaveProperty("subtotal");
-      expect(output).not.toHaveProperty("vat_amount");
-      expect(output).not.toHaveProperty("grand_total");
-      expect(outputItems).toHaveLength(38);
+      expect(result.items).toHaveLength(38);
+      expect(result.items[37]).toMatchObject({
+        quantity: "2.00",
+        unit: "SET",
+        unit_price: "451.090",
+      });
+      expect(result.uncertainties).toEqual([]);
       expect(
-        outputItems.map(({ description, quantity, unit, unit_price }) => ({
+        result.items.map(({ description, quantity, unit, unit_price }) => ({
           description,
           quantity,
           unit,
@@ -370,39 +355,83 @@ describe("local PDF document text extraction", () => {
       ).toEqual(
         alGhurairRows.map(([, description, quantity, unit, unit_price]) => ({
           description: normalizeExpectedPoDescription(description),
-          quantity: Number(quantity),
+          quantity,
           unit,
-          ...(type === "delivery_note" ? {} : { unit_price: Number(unit_price.replace(/,/g, "")) }),
+          unit_price,
         })),
       );
       expect(
-        outputItems.some((item) =>
-          ["sku", "item_number", "department", "discount", "amount", "tax_amount"].some((key) =>
-            Object.prototype.hasOwnProperty.call(item, key),
-          ),
-        ),
+        result.items.some(({ description }) => /9610034958|Logistics|Stores/.test(description)),
       ).toBe(false);
-      if (type === "delivery_note") {
-        expect(
-          outputItems.every((item) => !Object.prototype.hasOwnProperty.call(item, "unit_price")),
-        ).toBe(true);
-      }
 
-      const imported = importDocumentJson(JSON.stringify(output), current);
-      expect(imported.ok).toBe(true);
-      if (imported.ok) {
-        expect(imported.doc.items).toHaveLength(38);
-        expect(imported.doc.totals).toEqual(
-          computeTotals(
-            imported.doc.items,
-            imported.doc.discount,
-            imported.doc.vat_enabled,
-            imported.doc.vat_rate,
-          ),
+      for (const type of DOC_TYPES) {
+        const current = blankDocument(type, DEFAULT_SETTINGS);
+        const output = buildDocumentJson(result, type);
+        const template = jsonTemplate(type, current);
+        const outputItems = output["items"] as Record<string, unknown>[];
+        const outputCustomer = output["customer"] as Record<string, unknown>;
+
+        expect(Object.keys(output)).toEqual(Object.keys(template));
+        expect(output["reference"]).toBe(type === "tax_invoice" ? "PO9728-0017340" : "");
+        expect(JSON.stringify(output)).not.toContain("R-000099387");
+        expect(outputCustomer).toMatchObject({
+          company_name: "A G FACILITIES SOLUTIONS FOR BUILDING MAINTENANCE L.L.C",
+          address,
+        });
+        if (type !== "delivery_note") {
+          expect(outputCustomer["trn"]).toBe("100249806900003");
+        }
+        expect(output).not.toHaveProperty("po_number");
+        expect(output).not.toHaveProperty("subtotal");
+        expect(output).not.toHaveProperty("vat_amount");
+        expect(output).not.toHaveProperty("grand_total");
+        expect(outputItems).toHaveLength(38);
+        expect(
+          outputItems.map(({ description, quantity, unit, unit_price }) => ({
+            description,
+            quantity,
+            unit,
+            unit_price,
+          })),
+        ).toEqual(
+          alGhurairRows.map(([, description, quantity, unit, unit_price]) => ({
+            description: normalizeExpectedPoDescription(description),
+            quantity: Number(quantity),
+            unit,
+            ...(type === "delivery_note"
+              ? {}
+              : { unit_price: Number(unit_price.replace(/,/g, "")) }),
+          })),
         );
+        expect(
+          outputItems.some((item) =>
+            ["sku", "item_number", "department", "discount", "amount", "tax_amount"].some((key) =>
+              Object.prototype.hasOwnProperty.call(item, key),
+            ),
+          ),
+        ).toBe(false);
+        if (type === "delivery_note") {
+          expect(
+            outputItems.every((item) => !Object.prototype.hasOwnProperty.call(item, "unit_price")),
+          ).toBe(true);
+        }
+
+        const imported = importDocumentJson(JSON.stringify(output), current);
+        expect(imported.ok).toBe(true);
+        if (imported.ok) {
+          expect(imported.doc.items).toHaveLength(38);
+          expect(imported.doc.totals).toEqual(
+            computeTotals(
+              imported.doc.items,
+              imported.doc.discount,
+              imported.doc.vat_enabled,
+              imported.doc.vat_rate,
+            ),
+          );
+        }
       }
-    }
-  });
+    },
+  );
 
   it("reads a delivery-note layout without requiring unit-price columns", () => {
     const result = extractDocumentData([
