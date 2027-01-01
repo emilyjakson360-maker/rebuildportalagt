@@ -20,4 +20,14 @@ describe("company TRN settings", () => {
   it("preserves an explicitly saved replacement TRN", () => {
     expect(mergeSettings({ our_trn: "100000000000003" }).our_trn).toBe("100000000000003");
   });
+
+  it("defaults the document accent color and preserves a saved selection", () => {
+    expect(mergeSettings(undefined).document_color).toBe("original");
+    expect(mergeSettings({ document_color: "original" }).document_color).toBe("original");
+    expect(mergeSettings({ document_color: "#26704a" }).document_color).toBe("#26704a");
+  });
+
+  it("falls back to the default document color when saved settings contain an invalid value", () => {
+    expect(mergeSettings({ document_color: "not-a-color" }).document_color).toBe("original");
+  });
 });

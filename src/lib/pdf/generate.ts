@@ -1,9 +1,24 @@
 // Strict index checks are relaxed here: all array lookups use fixed, measured template tables.
 // @ts-nocheck
-import { PDFDocument, rgb, type PDFFont, type PDFPage, type PDFEmbeddedPage, type RGB } from "pdf-lib";
+import {
+  PDFDocument,
+  rgb,
+  type PDFFont,
+  type PDFPage,
+  type PDFEmbeddedPage,
+  type RGB,
+} from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import type { DocumentRecord, Settings } from "../types";
-import { amountInWords, computeTotals, formatDate, formatLongDate, formatMoney, formatQty, lineAmount } from "../calc";
+import {
+  amountInWords,
+  computeTotals,
+  formatDate,
+  formatLongDate,
+  formatMoney,
+  formatQty,
+  lineAmount,
+} from "../calc";
 import { DEFAULT_PO_LABEL, DEFAULT_PROJECT_LABEL } from "../defaults";
 
 /**
@@ -36,6 +51,62 @@ const C = {
   black: rgb(0, 0, 0),
   stripe: rgb(1, 0.976, 0.902), // very light gold tint on every other product row
 };
+
+function colorFromHex(value: string): RGB {
+  if (!/^#[\da-f]{6}$/i.test(value)) return C.navy;
+  return rgb(
+    Number.parseInt(value.slice(1, 3), 16) / 255,
+    Number.parseInt(value.slice(3, 5), 16) / 255,
+    Number.parseInt(value.slice(5, 7), 16) / 255,
+  );
+}
+
+function tintColor(color: RGB, white: number): RGB {
+  return rgb(
+    color.red + (1 - color.red) * white,
+    color.green + (1 - color.green) * white,
+    color.blue + (1 - color.blue) * white,
+  );
+}
+
+export function documentColors(
+  settings: Settings,
+  template: DocumentRecord["pdf_template"],
+): typeof C {
+  const customAccent =
+    settings.document_color === "original" || !/^#[\da-f]{6}$/i.test(settings.document_color)
+      ? null
+      : colorFromHex(settings.document_color);
+
+  if (template === "minimalist") {
+    return {
+      ...C,
+      navy: rgb(0.075, 0.14, 0.23),
+      head: rgb(0.075, 0.14, 0.23),
+      light: rgb(0.95, 0.96, 0.975),
+      grand: customAccent ? tintColor(customAccent, 0.78) : rgb(0.94, 0.88, 0.72),
+      border: rgb(0.8, 0.83, 0.87),
+      stripe: rgb(0.96, 0.97, 0.985),
+      orange: rgb(0.075, 0.14, 0.23),
+      words: rgb(0.075, 0.14, 0.23),
+    };
+  }
+
+  return customAccent
+    ? {
+        ...C,
+        head: customAccent,
+        light: tintColor(customAccent, 0.92),
+        grand: tintColor(customAccent, 0.78),
+      }
+    : C;
+}
+
+export function headerTriangleAccent(settings: Settings, fallback: RGB): RGB {
+  return settings.document_color !== "original" && /^#[\da-f]{6}$/i.test(settings.document_color)
+    ? colorFromHex(settings.document_color)
+    : fallback;
+}
 
 const BORDER = 0.75;
 const TABLE_TOP = 195.8;
@@ -105,7 +176,15 @@ function rect(page: PDFPage, x0: number, top: number, x1: number, bottom: number
 }
 
 /** Thin outline box (top/bottom measured from the top of the page). */
-function frame(page: PDFPage, x0: number, top: number, x1: number, bottom: number, color: RGB, t = BORDER) {
+function frame(
+  page: PDFPage,
+  x0: number,
+  top: number,
+  x1: number,
+  bottom: number,
+  color: RGB,
+  t = BORDER,
+) {
   rect(page, x0, top, x1, top + t, color);
   rect(page, x0, bottom - t, x1, bottom, color);
   rect(page, x0, top, x0 + t, bottom, color);
@@ -113,10 +192,23 @@ function frame(page: PDFPage, x0: number, top: number, x1: number, bottom: numbe
 }
 
 /** Yellow badge shape: the top edge is shifted right by `slantLeft`, the bottom-right pulled in by `slantRight`. */
-function badge(page: PDFPage, x0: number, top: number, x1: number, bottom: number, slantLeft: number, slantRight: number, color: RGB) {
+function badge(
+  page: PDFPage,
+  x0: number,
+  top: number,
+  x1: number,
+  bottom: number,
+  slantLeft: number,
+  slantRight: number,
+  color: RGB,
+) {
   const w = x1 - x0;
   const h = bottom - top;
-  page.drawSvgPath(`M ${slantLeft} 0 L ${w} 0 L ${w - slantRight} ${h} L 0 ${h} Z`, { x: x0, y: H - top, color });
+  page.drawSvgPath(`M ${slantLeft} 0 L ${w} 0 L ${w - slantRight} ${h} L 0 ${h} Z`, {
+    x: x0,
+    y: H - top,
+    color,
+  });
 }
 
 /** Fit text into a width by shrinking the font (never below 70%). */
@@ -178,7 +270,14 @@ function columns(kind: Kind): Col[] {
   const heads =
     kind === "delivery_note"
       ? [["SR.", "No."], ["Description / Specification"], ["Qty"], ["UOM"]]
-      : [["SR.", "No."], ["Description / Specification"], ["Qty"], ["UOM"], ["Unit Price", "(AED)"], ["Amount", "(AED)"]];
+      : [
+          ["SR.", "No."],
+          ["Description / Specification"],
+          ["Qty"],
+          ["UOM"],
+          ["Unit Price", "(AED)"],
+          ["Amount", "(AED)"],
+        ];
   const aligns: Col["align"][] =
     kind === "delivery_note"
       ? ["center", "left", "center", "center"]
@@ -222,7 +321,12 @@ function buildRows(ctx: Ctx, cols: Col[]): RowPart[] {
     });
     const height = Math.max(ROW_MIN_H, dy + ROW_PAD_BOTTOM);
     const cells = priced
-      ? [formatQty(it.quantity), it.unit || "", formatMoney(it.unit_price), formatMoney(lineAmount(it))]
+      ? [
+          formatQty(it.quantity),
+          it.unit || "",
+          formatMoney(it.unit_price),
+          formatMoney(lineAmount(it)),
+        ]
       : [formatQty(it.quantity), it.unit || ""];
     rows.push({ sr: `${idx + 1}.`, cells, lines, height, stripe: idx % 2 === 1 });
   });
@@ -236,9 +340,19 @@ function splitRow(row: RowPart, avail: number): [RowPart, RowPart] | null {
   const rest = row.lines.slice(fit.length);
   const shift = rest[0].dy - ROW_FIRST_BL;
   const restLines = rest.map((l) => ({ ...l, dy: l.dy - shift }));
-  const first: RowPart = { ...row, lines: fit, height: Math.max(avail, fit[fit.length - 1].dy + ROW_PAD_BOTTOM) };
+  const first: RowPart = {
+    ...row,
+    lines: fit,
+    height: Math.max(avail, fit[fit.length - 1].dy + ROW_PAD_BOTTOM),
+  };
   const last = restLines[restLines.length - 1].dy;
-  const second: RowPart = { sr: "", cells: row.cells.map(() => ""), lines: restLines, height: Math.max(30, last + ROW_PAD_BOTTOM), stripe: row.stripe };
+  const second: RowPart = {
+    sr: "",
+    cells: row.cells.map(() => ""),
+    lines: restLines,
+    height: Math.max(30, last + ROW_PAD_BOTTOM),
+    stripe: row.stripe,
+  };
   // amounts are printed on the first part only
   return [first, second];
 }
@@ -247,9 +361,10 @@ function splitRow(row: RowPart, avail: number): [RowPart, RowPart] | null {
 
 const RIGHT = 573.8 + BORDER; // right edge of the products table
 
-function drawHeaderAccents(page: PDFPage) {
-  page.drawSvgPath("M 0 0 L 44 0 L 0 44 Z", { x: 0, y: H, color: C.head });
-  page.drawSvgPath("M 0 0 L 0 20 L 20 20 Z", { x: 0, y: H - 98, color: C.head });
+function drawHeaderAccents(ctx: Ctx, page: PDFPage) {
+  const accent = headerTriangleAccent(ctx.settings, ctx.colors.head);
+  page.drawSvgPath("M 0 0 L 44 0 L 0 44 Z", { x: 0, y: H, color: accent });
+  page.drawSvgPath("M 0 0 L 0 20 L 20 20 Z", { x: 0, y: H - 98, color: accent });
   page.drawLine({
     start: { x: 240.5, y: H },
     end: { x: 207.1, y: H - 120 },
@@ -280,8 +395,13 @@ function drawInvoiceHeader(ctx: Ctx, page: PDFPage): number {
   if (doc.quotation_ref.trim()) rows.push(["Quotation Ref.", doc.quotation_ref]);
   const boxBottom = top + rowH * (rows.length + 1);
   frame(page, bx0, top, RIGHT, boxBottom, C.border, 1);
-  for (let i = 1; i <= rows.length; i++) rect(page, bx0, top + rowH * i - 0.4, RIGHT, top + rowH * i + 0.4, C.border);
-  const colonX = bx0 + 7 + Math.max(width(bold, "Invoice No.:", 8.6), ...rows.map(([k]) => width(bold, k, 8.6))) + 5;
+  for (let i = 1; i <= rows.length; i++)
+    rect(page, bx0, top + rowH * i - 0.4, RIGHT, top + rowH * i + 0.4, C.border);
+  const colonX =
+    bx0 +
+    7 +
+    Math.max(width(bold, "Invoice No.:", 8.6), ...rows.map(([k]) => width(bold, k, 8.6))) +
+    5;
   const maxW = RIGHT - 6 - colonX;
   text(page, "Invoice No.:", bx0 + 7, top + 12.4, bold, 8.6);
   text(page, doc.number, colonX, top + 12.6, bold, fitSize(bold, doc.number, 9.6, maxW), C.red);
@@ -317,7 +437,10 @@ function drawInvoiceHeader(ctx: Ctx, page: PDFPage): number {
   const c = doc.customer;
   const clientName = c.company_name.toUpperCase();
   // Shrink a little to keep the name on one line (as on the original), wrap only if still too long.
-  const nameSize = Math.max(9, Math.min(10.5, (10.5 * colW) / Math.max(1, width(bold, clientName, 10.5))));
+  const nameSize = Math.max(
+    9,
+    Math.min(10.5, (10.5 * colW) / Math.max(1, width(bold, clientName, 10.5))),
+  );
   wrap(bold, clientName || " ", nameSize, colW)
     .filter((l) => l.trim())
     .forEach((l, i) => {
@@ -329,7 +452,9 @@ function drawInvoiceHeader(ctx: Ctx, page: PDFPage): number {
   if (c.address.trim()) extra.push(...wrap(reg, c.address, 8, colW).filter(Boolean));
   if (doc.show_contact) {
     if (c.contact_person) extra.push(`Attn: ${c.contact_person}`);
-    const tel = [c.phone && `Tel: ${c.phone}`, c.email && `Email: ${c.email}`].filter(Boolean).join("   ");
+    const tel = [c.phone && `Tel: ${c.phone}`, c.email && `Email: ${c.email}`]
+      .filter(Boolean)
+      .join("   ");
     if (tel) extra.push(...wrap(reg, tel, 8, colW));
   }
   for (const l of extra) {
@@ -374,7 +499,12 @@ function drawInvoiceHeader(ctx: Ctx, page: PDFPage): number {
 /** Premium corporate layout; the stored minimalist key remains compatible with saved documents. */
 function drawPremiumCorporateHeader(ctx: Ctx, page: PDFPage): number {
   const { doc, settings, reg, bold, colors: C } = ctx;
-  const title = doc.type === "quotation" ? "QUOTATION" : doc.type === "delivery_note" ? "DELIVERY NOTE" : "TAX INVOICE";
+  const title =
+    doc.type === "quotation"
+      ? "QUOTATION"
+      : doc.type === "delivery_note"
+        ? "DELIVERY NOTE"
+        : "TAX INVOICE";
   const white = rgb(1, 1, 1);
   const gold = rgb(0.83, 0.65, 0.29);
   const start = 20.2;
@@ -403,34 +533,65 @@ function drawPremiumCorporateHeader(ctx: Ctx, page: PDFPage): number {
   const leftLines: [string, boolean][] = [];
   const rightLines: [string, boolean][] = [];
   if (doc.type === "tax_invoice") {
-    leftLines.push([settings.supplier_name || "AIN GENERAL TRADING LLC", true], [settings.supplier_address, false]);
+    leftLines.push(
+      [settings.supplier_name || "AIN GENERAL TRADING LLC", true],
+      [settings.supplier_address, false],
+    );
     if (settings.our_trn) leftLines.push([`TRN: ${settings.our_trn}`, true]);
   }
   const customerLines = doc.type === "tax_invoice" ? rightLines : leftLines;
   customerLines.push([doc.customer.company_name.toUpperCase(), true]);
-  if (doc.type === "tax_invoice" || doc.show_contact) customerLines.push([doc.customer.address, false]);
+  if (doc.type === "tax_invoice" || doc.show_contact)
+    customerLines.push([doc.customer.address, false]);
   if (doc.show_contact) {
-    if (doc.customer.contact_person) customerLines.push([`Attn: ${doc.customer.contact_person}`, false]);
-    const contact = [doc.customer.phone && `Tel: ${doc.customer.phone}`, doc.customer.email && `Email: ${doc.customer.email}`].filter(Boolean).join("   ");
+    if (doc.customer.contact_person)
+      customerLines.push([`Attn: ${doc.customer.contact_person}`, false]);
+    const contact = [
+      doc.customer.phone && `Tel: ${doc.customer.phone}`,
+      doc.customer.email && `Email: ${doc.customer.email}`,
+    ]
+      .filter(Boolean)
+      .join("   ");
     if (contact) customerLines.push([contact, false]);
   }
-  if (doc.type === "tax_invoice") customerLines.push([`TRN: ${doc.customer.trn || "________________"}`, true]);
-  if (doc.type === "delivery_note" && doc.delivery_address) customerLines.push([`Delivery Address: ${doc.delivery_address}`, false]);
+  if (doc.type === "tax_invoice")
+    customerLines.push([`TRN: ${doc.customer.trn || "________________"}`, true]);
+  if (doc.type === "delivery_note" && doc.delivery_address)
+    customerLines.push([`Delivery Address: ${doc.delivery_address}`, false]);
   const info: [string, string][] = [];
   if (doc.type === "quotation") info.push(["Validity", doc.validity], ["RQ No.", doc.reference]);
-  else info.push([doc.type === "tax_invoice" ? doc.po_label || DEFAULT_PO_LABEL : "PO No.", doc.reference], ["Quotation Ref.", doc.quotation_ref]);
-  if (doc.type === "tax_invoice") info.push([doc.project_label || DEFAULT_PROJECT_LABEL, doc.project_id]);
-  if (doc.type !== "tax_invoice") for (const [label, value] of info) {
-    if (value) rightLines.push([`${label.replace(/:$/, "")}: ${value}`, false]);
-  }
-  const measure = (lines: [string, boolean][]) => lines.reduce((h, [value, strong]) => h + wrap(strong ? bold : reg, value, strong ? 9 : 8, colW).filter(Boolean).length * 12, 0);
+  else
+    info.push(
+      [doc.type === "tax_invoice" ? doc.po_label || DEFAULT_PO_LABEL : "PO No.", doc.reference],
+      ["Quotation Ref.", doc.quotation_ref],
+    );
+  if (doc.type === "tax_invoice")
+    info.push([doc.project_label || DEFAULT_PROJECT_LABEL, doc.project_id]);
+  if (doc.type !== "tax_invoice")
+    for (const [label, value] of info) {
+      if (value) rightLines.push([`${label.replace(/:$/, "")}: ${value}`, false]);
+    }
+  const measure = (lines: [string, boolean][]) =>
+    lines.reduce(
+      (h, [value, strong]) =>
+        h + wrap(strong ? bold : reg, value, strong ? 9 : 8, colW).filter(Boolean).length * 12,
+      0,
+    );
   const cardBottom = 235 + Math.max(measure(leftLines), measure(rightLines), 24);
   rect(page, start, 204, 290, cardBottom, C.light);
   rect(page, 308, 204, RIGHT, cardBottom, C.light);
   rect(page, start, 204, 290, 206, gold);
   rect(page, 308, 204, RIGHT, 206, gold);
   text(page, doc.type === "tax_invoice" ? "Supplier:" : "To,", leftX, left, bold, 8, C.navy);
-  text(page, doc.type === "tax_invoice" ? "Client:" : "DOCUMENT DETAILS", rightX, right, bold, 8, C.navy);
+  text(
+    page,
+    doc.type === "tax_invoice" ? "Client:" : "DOCUMENT DETAILS",
+    rightX,
+    right,
+    bold,
+    8,
+    C.navy,
+  );
   left += 18;
   right += 18;
   for (const [value, strong] of leftLines) left = drawLines(value, leftX, left, colW, strong);
@@ -438,13 +599,22 @@ function drawPremiumCorporateHeader(ctx: Ctx, page: PDFPage): number {
   let y = cardBottom + 12;
   if (doc.type === "tax_invoice") {
     // Reference details have a dedicated full-width band below the parties.
-    const infoHeight = info.reduce((h, [label, value]) => h + (value ? wrap(reg, `${label.replace(/:$/, "")}: ${value}`, 8, RIGHT - start - 24).filter(Boolean).length * 12 : 0), 0);
+    const infoHeight = info.reduce(
+      (h, [label, value]) =>
+        h +
+        (value
+          ? wrap(reg, `${label.replace(/:$/, "")}: ${value}`, 8, RIGHT - start - 24).filter(Boolean)
+              .length * 12
+          : 0),
+      0,
+    );
     if (infoHeight) {
       rect(page, start, y - 2, RIGHT, y + infoHeight + 12, C.light);
       rect(page, start, y - 2, start + 2, y + infoHeight + 12, gold);
       y += 10;
-  for (const [label, value] of info) {
-        if (value) y = drawLines(`${label.replace(/:$/, "")}: ${value}`, leftX, y, RIGHT - start - 24);
+      for (const [label, value] of info) {
+        if (value)
+          y = drawLines(`${label.replace(/:$/, "")}: ${value}`, leftX, y, RIGHT - start - 24);
       }
       y += 6;
     }
@@ -457,20 +627,33 @@ function drawPageFrame(ctx: Ctx, page: PDFPage, first: boolean): number {
   if (!first) {
     // Keep the full header on page 1; continuation pages get only a slim title and footer.
     page.drawPage(ctx.bgCont, { x: 0, y: 0, width: W, height: H - CONT_CUT });
-    const title = doc.type === "quotation" ? "QUOTATION" : doc.type === "delivery_note" ? "DELIVERY NOTE" : "TAX INVOICE";
+    const title =
+      doc.type === "quotation"
+        ? "QUOTATION"
+        : doc.type === "delivery_note"
+          ? "DELIVERY NOTE"
+          : "TAX INVOICE";
     const premium = doc.pdf_template === "minimalist";
     rect(page, 18, 20, RIGHT, 34, premium ? C.navy : C.head);
-    text(page, title, (18 + RIGHT - width(bold, title, 9)) / 2, 30, bold, 9, premium ? rgb(1, 1, 1) : C.black);
+    text(
+      page,
+      title,
+      (18 + RIGHT - width(bold, title, 9)) / 2,
+      30,
+      bold,
+      9,
+      premium ? rgb(1, 1, 1) : C.black,
+    );
     return CONT_TOP;
   }
   if (doc.pdf_template === "minimalist") {
     page.drawPage(ctx.brand, { x: 0, y: H - 120, width: W, height: 120 });
     page.drawPage(ctx.bgCont, { x: 0, y: 0, width: W, height: H - CONT_CUT });
-    drawHeaderAccents(page);
+    drawHeaderAccents(ctx, page);
     return drawPremiumCorporateHeader(ctx, page);
   }
   page.drawPage(ctx.bg, { x: 0, y: 0, width: W, height: H });
-  drawHeaderAccents(page);
+  drawHeaderAccents(ctx, page);
 
   if (doc.type === "tax_invoice") return drawInvoiceHeader(ctx, page);
   if (doc.type === "delivery_note") {
@@ -480,7 +663,9 @@ function drawPageFrame(ctx: Ctx, page: PDFPage, first: boolean): number {
 
   // ---- "To," block
   text(page, "To,", 18, 145.4, bold, 9.36);
-  const nameLines = wrap(bold, doc.customer.company_name.toUpperCase() || " ", 9, 175).filter((l, i) => l || i === 0);
+  const nameLines = wrap(bold, doc.customer.company_name.toUpperCase() || " ", 9, 175).filter(
+    (l, i) => l || i === 0,
+  );
   let bl = 159.8;
   nameLines.forEach((l, i) => {
     if (i > 0) bl += 13.7;
@@ -494,7 +679,9 @@ function drawPageFrame(ctx: Ctx, page: PDFPage, first: boolean): number {
     const c = doc.customer;
     if (c.contact_person) extra.push(`Attn: ${c.contact_person}`);
     if (c.address) extra.push(...wrap(reg, c.address, SPEC_SIZE, 175));
-    const tel = [c.phone && `Tel: ${c.phone}`, c.email && `Email: ${c.email}`].filter(Boolean).join("   ");
+    const tel = [c.phone && `Tel: ${c.phone}`, c.email && `Email: ${c.email}`]
+      .filter(Boolean)
+      .join("   ");
     if (tel) extra.push(...wrap(reg, tel, SPEC_SIZE, 175));
   }
   if (doc.type === "delivery_note" && doc.delivery_address.trim()) {
@@ -515,7 +702,12 @@ function drawPageFrame(ctx: Ctx, page: PDFPage, first: boolean): number {
 
   // ---- document info block
   const valueX = doc.type === "quotation" ? 501.1 : doc.type === "tax_invoice" ? 495.4 : 504.0;
-  const label = doc.type === "quotation" ? "Quotation No." : doc.type === "tax_invoice" ? "Invoice No." : "Delivery Note No.";
+  const label =
+    doc.type === "quotation"
+      ? "Quotation No."
+      : doc.type === "tax_invoice"
+        ? "Invoice No."
+        : "Delivery Note No.";
   const rows: [string, string][] =
     doc.type === "quotation"
       ? [
@@ -549,13 +741,24 @@ function drawTableHeader(ctx: Ctx, page: PDFPage, cols: Col[], top: number): num
   rect(page, x0, top, x1, bottom, C.head);
   rect(page, x0, top, x1, top + BORDER, C.border);
   rect(page, x0, bottom - BORDER, x1, bottom, C.border);
-  if (ctx.doc.pdf_template !== "minimalist") for (const c of cols) rect(page, c.x0, top, c.x0 + BORDER, bottom, C.border);
+  if (ctx.doc.pdf_template !== "minimalist")
+    for (const c of cols) rect(page, c.x0, top, c.x0 + BORDER, bottom, C.border);
   if (ctx.doc.pdf_template !== "minimalist") rect(page, x1 - BORDER, top, x1, bottom, C.border);
   for (const c of cols) {
     const cx = (c.x0 + BORDER + c.x1) / 2;
     const lines = c.header;
     const bls = lines.length === 2 ? [top + 13.0, top + 23.8] : [top + 18.7];
-    lines.forEach((l, i) => text(page, l, cx - width(bold, l, 9.36) / 2, bls[i], bold, 9.36, ctx.doc.pdf_template === "minimalist" ? rgb(1, 1, 1) : C.text));
+    lines.forEach((l, i) =>
+      text(
+        page,
+        l,
+        cx - width(bold, l, 9.36) / 2,
+        bls[i],
+        bold,
+        9.36,
+        ctx.doc.pdf_template === "minimalist" ? rgb(1, 1, 1) : C.text,
+      ),
+    );
   }
   return bottom;
 }
@@ -566,13 +769,24 @@ function drawRow(ctx: Ctx, page: PDFPage, cols: Col[], top: number, row: RowPart
   const x1 = cols[cols.length - 1].x1 + BORDER;
   const bottom = top + row.height;
   if (row.stripe) rect(page, x0, top, x1, bottom, C.stripe);
-  if (ctx.doc.pdf_template !== "minimalist") for (const c of cols) rect(page, c.x0, top, c.x0 + BORDER, bottom + BORDER, C.border);
-  if (ctx.doc.pdf_template !== "minimalist") rect(page, x1 - BORDER, top, x1, bottom + BORDER, C.border);
+  if (ctx.doc.pdf_template !== "minimalist")
+    for (const c of cols) rect(page, c.x0, top, c.x0 + BORDER, bottom + BORDER, C.border);
+  if (ctx.doc.pdf_template !== "minimalist")
+    rect(page, x1 - BORDER, top, x1, bottom + BORDER, C.border);
   rect(page, x0, bottom, x1, bottom + BORDER, C.border);
 
   const mid = top + row.height / 2 + 2.75;
   const srCol = cols[0];
-  if (row.sr) text(page, row.sr, (srCol.x0 + BORDER + srCol.x1) / 2 - width(bold, row.sr, NUM_SIZE) / 2, mid, bold, NUM_SIZE, C.navy);
+  if (row.sr)
+    text(
+      page,
+      row.sr,
+      (srCol.x0 + BORDER + srCol.x1) / 2 - width(bold, row.sr, NUM_SIZE) / 2,
+      mid,
+      bold,
+      NUM_SIZE,
+      C.navy,
+    );
 
   const descX = cols[1].x0 + BORDER + 5.8;
   for (const l of row.lines) text(page, l.text, descX, top + l.dy, l.bold ? bold : reg, l.size);
@@ -620,18 +834,53 @@ function pricedSummary(ctx: Ctx): Block {
   const rows: { label: string; value: string; h: number; size: number; fill: RGB }[] = [
     { label: "SUBTOTAL (AED)", value: formatMoney(t.subtotal), h: 15.1, size: 9.36, fill: C.light },
   ];
-  if (t.discount > 0) rows.push({ label: "DISCOUNT (AED)", value: `- ${formatMoney(t.discount)}`, h: 15.1, size: 9.36, fill: C.light });
+  if (t.discount > 0)
+    rows.push({
+      label: "DISCOUNT (AED)",
+      value: `- ${formatMoney(t.discount)}`,
+      h: 15.1,
+      size: 9.36,
+      fill: C.light,
+    });
   if (doc.vat_enabled)
-    rows.push({ label: `VAT (${formatQty(doc.vat_rate)}%) (AED)`, value: formatMoney(t.vat), h: 15.1, size: 9.36, fill: C.light });
-  rows.push({ label: "GRAND TOTAL (AED)", value: formatMoney(t.total), h: 18.7, size: 10.08, fill: C.grand });
+    rows.push({
+      label: `VAT (${formatQty(doc.vat_rate)}%) (AED)`,
+      value: formatMoney(t.vat),
+      h: 15.1,
+      size: 9.36,
+      fill: C.light,
+    });
+  rows.push({
+    label: "GRAND TOTAL (AED)",
+    value: formatMoney(t.total),
+    h: 18.7,
+    size: 10.08,
+    fill: C.grand,
+  });
   const boxH = rows.reduce((s, r) => s + r.h, 0) + BORDER;
 
   // left column (terms / bank details)
-  type L = { text: string; x: number; dy: number; font: PDFFont; size: number; color?: RGB; rule?: [number, number] };
+  type L = {
+    text: string;
+    x: number;
+    dy: number;
+    font: PDFFont;
+    size: number;
+    color?: RGB;
+    rule?: [number, number];
+  };
   const left: L[] = [];
-  const shapes: { kind: "tab" | "frame"; x0: number; top: number; x1: number; bottom: number }[] = [];
+  const shapes: { kind: "tab" | "frame"; x0: number; top: number; x1: number; bottom: number }[] =
+    [];
   if (doc.type === "quotation") {
-    left.push({ text: "Terms & Conditions:", x: 24.5, dy: 0, font: bold, size: 9.36, color: C.orange });
+    left.push({
+      text: "Terms & Conditions:",
+      x: 24.5,
+      dy: 0,
+      font: bold,
+      size: 9.36,
+      color: C.orange,
+    });
     let dy = 12.9;
     const terms = clean(doc.terms)
       .split("\n")
@@ -667,7 +916,13 @@ function pricedSummary(ctx: Ctx): Block {
       left.push({ text: k, x: bx0 + 5, dy, font: bold, size: LS });
       left.push({ text: ":", x: colonX, dy, font: bold, size: LS });
       const val = clean(v);
-      left.push({ text: val, x: valX, dy, font: f, size: fitSize(f, val, strong ? 8.8 : LS, bx1 - 4 - valX) });
+      left.push({
+        text: val,
+        x: valX,
+        dy,
+        font: f,
+        size: fitSize(f, val, strong ? 8.8 : LS, bx1 - 4 - valX),
+      });
       dy += 12;
     });
     const boxBottom = dy - 12 + 5.5;
@@ -676,7 +931,13 @@ function pricedSummary(ctx: Ctx): Block {
     if (doc.due_date) {
       dy += 12.4;
       left.push({ text: "Due Date:", x: 24.5, dy, font: bold, size: 6.48 });
-      left.push({ text: ` ${formatDate(doc.due_date)}`, x: 24.5 + width(bold, "Due Date:", 6.48), dy, font: reg, size: 6.48 });
+      left.push({
+        text: ` ${formatDate(doc.due_date)}`,
+        x: 24.5 + width(bold, "Due Date:", 6.48),
+        dy,
+        font: reg,
+        size: 6.48,
+      });
     }
     dy += 13.6;
     const pay = wrap(reg, clean(doc.payment_terms).trim(), 6.48, 152).filter((l) => l !== "");
@@ -698,7 +959,9 @@ function pricedSummary(ctx: Ctx): Block {
     draw: (page, tableBottom) => {
       const top = tableBottom + 8.7;
       let y = top;
-      const lx = 351.4, mx = 503.3, rx = 573.8;
+      const lx = 351.4,
+        mx = 503.3,
+        rx = 573.8;
       rows.forEach((r) => {
         rect(page, lx + BORDER, y, rx, y + r.h, r.fill);
         rect(page, lx, y, rx + BORDER, y + BORDER, C.border);
@@ -718,14 +981,21 @@ function pricedSummary(ctx: Ctx): Block {
 
       const secTop = boxBottom + 11.5;
       for (const sh of shapes) {
-        if (sh.kind === "tab") badge(page, sh.x0, secTop + sh.top, sh.x1, secTop + sh.bottom, 0, 7, C.head);
+        if (sh.kind === "tab")
+          badge(page, sh.x0, secTop + sh.top, sh.x1, secTop + sh.bottom, 0, 7, C.head);
         else frame(page, sh.x0, secTop + sh.top, sh.x1, secTop + sh.bottom, C.border, 0.9);
       }
       for (const l of left) {
-        if (l.rule) rect(page, l.rule[0], secTop + l.dy + 1.4, l.rule[1], secTop + l.dy + 2.1, C.rule);
+        if (l.rule)
+          rect(page, l.rule[0], secTop + l.dy + 1.4, l.rule[1], secTop + l.dy + 2.1, C.rule);
         else text(page, l.text, l.x, secTop + l.dy, l.font, l.size, l.color ?? C.text);
       }
-      page.drawPage(ctx.sig, { x: 201.6, y: H - (boxBottom + sigTopRel + 81.36), width: 374.4, height: 81.36 });
+      page.drawPage(ctx.sig, {
+        x: 201.6,
+        y: H - (boxBottom + sigTopRel + 81.36),
+        width: 374.4,
+        height: 81.36,
+      });
       if (notes) notes.draw(page, boxBottom + sectionH + 6);
     },
   };
@@ -738,7 +1008,15 @@ function deliverySummary(ctx: Ctx): Block {
   return {
     height: sectionH + (notes ? notes.height + 6 : 0),
     draw: (page, tb) => {
-      text(page, "Received the above goods in good order and condition.", 20.9, tb + 16.6, bold, 7.2, C.words);
+      text(
+        page,
+        "Received the above goods in good order and condition.",
+        20.9,
+        tb + 16.6,
+        bold,
+        7.2,
+        C.words,
+      );
       text(page, "Received By:", 24.5, tb + 48.3, bold, 9.36, C.orange);
       const fields: [string, number, number, number, string][] = [
         ["Name:", 64.9, 48.2, 156.2, doc.received_by],
@@ -754,7 +1032,14 @@ function deliverySummary(ctx: Ctx): Block {
       }
       text(page, "Delivered By:", 208.8, tb + 46.1, bold, 7.2, C.orange);
       if (doc.delivered_by.trim()) {
-        text(page, doc.delivered_by, 208.8 + width(bold, "Delivered By:", 7.2) + 3, tb + 46.1, reg, 7.2);
+        text(
+          page,
+          doc.delivered_by,
+          208.8 + width(bold, "Delivered By:", 7.2) + 3,
+          tb + 46.1,
+          reg,
+          7.2,
+        );
       }
       page.drawPage(ctx.sig, { x: 201.6, y: H - (tb + 51.9 + 81.36), width: 374.4, height: 81.36 });
       if (notes) notes.draw(page, tb + sectionH + 6);
@@ -778,21 +1063,30 @@ export async function generateDocumentPdf(
   const tpl = await PDFDocument.load(assets.template);
   const bgIndex = doc.type === "quotation" ? 0 : 1;
   const [bg, sig] = await pdf.embedPages([tpl.getPage(bgIndex), tpl.getPage(2)]);
-  const brand = await pdf.embedPage(tpl.getPage(bgIndex), { left: 0, bottom: H - 120, right: W, top: H });
-  const bgCont = await pdf.embedPage(tpl.getPage(bgIndex), { left: 0, bottom: 0, right: W, top: H - CONT_CUT });
+  const brand = await pdf.embedPage(tpl.getPage(bgIndex), {
+    left: 0,
+    bottom: H - 120,
+    right: W,
+    top: H,
+  });
+  const bgCont = await pdf.embedPage(tpl.getPage(bgIndex), {
+    left: 0,
+    bottom: 0,
+    right: W,
+    top: H - CONT_CUT,
+  });
 
-  const titles: Record<Kind, string> = { quotation: "Quotation", delivery_note: "Delivery Note", tax_invoice: "Tax Invoice" };
+  const titles: Record<Kind, string> = {
+    quotation: "Quotation",
+    delivery_note: "Delivery Note",
+    tax_invoice: "Tax Invoice",
+  };
   pdf.setTitle(`${titles[doc.type]} ${doc.number}`);
   pdf.setAuthor("AIN General Trading LLC");
   pdf.setCreator("AIN General Trading LLC");
   pdf.setProducer("AIN General Trading LLC");
 
-  const colors = doc.pdf_template === "minimalist" ? {
-    ...C, navy: rgb(0.075, 0.14, 0.23), head: rgb(0.075, 0.14, 0.23),
-    light: rgb(0.95, 0.96, 0.975), grand: rgb(0.94, 0.88, 0.72),
-    border: rgb(0.8, 0.83, 0.87), stripe: rgb(0.96, 0.97, 0.985),
-    orange: rgb(0.075, 0.14, 0.23), words: rgb(0.075, 0.14, 0.23),
-  } : C;
+  const colors = documentColors(settings, doc.pdf_template);
   const ctx: Ctx = { pdf, reg, bold, bg, bgCont, sig, doc, settings, colors, brand };
   const cols = columns(doc.type);
   const pending = buildRows(ctx, cols);

@@ -3,7 +3,10 @@ import { DOC_LABEL } from "../types";
 import { loadPdfAssets } from "./assets";
 
 export async function buildPdf(doc: DocumentRecord, settings: Settings): Promise<Uint8Array> {
-  const [{ generateDocumentPdf }, assets] = await Promise.all([import("./generate"), loadPdfAssets()]);
+  const [{ generateDocumentPdf }, assets] = await Promise.all([
+    import("./generate"),
+    loadPdfAssets(settings.document_color),
+  ]);
   return generateDocumentPdf(doc, settings, assets);
 }
 
@@ -31,11 +34,17 @@ export async function downloadDocumentPdf(doc: DocumentRecord, settings: Setting
 }
 
 export async function printDocumentPdf(doc: DocumentRecord, settings: Settings) {
-  const popup = window.open('', '_blank');
-  if (!popup) throw new Error('Allow pop-ups to print this document.');
+  const popup = window.open("", "_blank");
+  if (!popup) throw new Error("Allow pop-ups to print this document.");
   popup.opener = null;
   try {
-    const [bytes, { printPdfBytes }] = await Promise.all([buildPdf(doc, settings), import('./print')]);
+    const [bytes, { printPdfBytes }] = await Promise.all([
+      buildPdf(doc, settings),
+      import("./print"),
+    ]);
     await printPdfBytes(bytes, popup);
-  } catch (error) { popup.close(); throw error; }
+  } catch (error) {
+    popup.close();
+    throw error;
+  }
 }

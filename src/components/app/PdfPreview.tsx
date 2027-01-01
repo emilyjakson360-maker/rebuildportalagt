@@ -1,25 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
-
-type PdfJs = typeof import("pdfjs-dist");
-let pdfjsPromise: Promise<PdfJs> | null = null;
-export function loadPdfJs() {
-  if (!pdfjsPromise) {
-    pdfjsPromise = Promise.all([
-      import("pdfjs-dist"),
-      import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
-    ])
-      .then(([lib, worker]) => {
-        lib.GlobalWorkerOptions.workerSrc = (worker as { default: string }).default;
-        return lib;
-      })
-      .catch((error: unknown) => {
-        pdfjsPromise = null;
-        throw error;
-      });
-  }
-  return pdfjsPromise;
-}
+import { loadPdfJs } from "@/lib/pdf/pdfjs";
 
 /** Renders the real generated PDF (not an HTML imitation) so the preview equals the download. */
 export function PdfPreview({

@@ -91,6 +91,7 @@ export interface Settings {
   our_trn: string;
   supplier_name: string;
   supplier_address: string;
+  document_color: string;
 }
 
 export const DOC_TYPES: DocType[] = ["quotation", "delivery_note", "tax_invoice"];

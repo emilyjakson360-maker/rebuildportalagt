@@ -1,14 +1,68 @@
 import { PageHeader } from "@/components/app/PageHeader";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/app/fields";
+import { PdfPreview } from "@/components/app/PdfPreview";
+import { usePdfBytes } from "@/hooks/use-pdf-bytes";
 import { useSaveSettings, useSettings } from "@/lib/queries";
 import { exportBackup, importBackup } from "@/lib/store";
 import { DOC_LABEL, DOC_TYPES, type Settings } from "@/lib/types";
 import { Download, Eye } from "lucide-react";
+import { blankDocument, blankItem } from "@/lib/defaults";
+import { computeTotals } from "@/lib/calc";
+
+const DOCUMENT_COLOR_PRESETS = [
+  { name: "Original AIN gold", value: "original", swatch: "#ffc81e" },
+  { name: "Ocean blue", value: "#176b87" },
+  { name: "Forest green", value: "#26704a" },
+  { name: "Burgundy", value: "#87354c" },
+  { name: "Charcoal", value: "#424b5a" },
+] as const;
+
+function DocumentColorPreview({ settings }: { settings: Settings }) {
+  const previewDocument = useMemo(() => {
+    const document = blankDocument("quotation", settings);
+    document.number = "QT-PREVIEW-01";
+    document.customer.company_name = "Sample Customer LLC";
+    document.customer.contact_person = "Purchasing Department";
+    document.customer.address = "Dubai, United Arab Emirates";
+    document.items = [
+      {
+        ...blankItem(),
+        description: "Sample product",
+        details: "Document color preview",
+        quantity: 2,
+        unit: "Nos.",
+        unit_price: 125,
+      },
+    ];
+    document.totals = computeTotals(
+      document.items,
+      document.discount,
+      document.vat_enabled,
+      document.vat_rate,
+    );
+    return document;
+  }, [settings]);
+  const { bytes, busy, error } = usePdfBytes(previewDocument, settings, 450);
+
+  return (
+    <div className="min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">Live document preview</h3>
+        <span className="rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">
+          Sample quotation
+        </span>
+      </div>
+      <div className="mt-3 max-h-[650px] overflow-auto rounded-xl border bg-muted/50 p-3">
+        <PdfPreview bytes={bytes} busy={busy} error={error} />
+      </div>
+    </div>
+  );
+}
 
 export const Route = createFileRoute("/settings")({
   ssr: false,
@@ -129,6 +183,77 @@ function SettingsPage() {
           </Field>
         ))}
       </div>
+      <section
+        className="grid gap-6 rounded-xl border bg-card p-4 shadow-card lg:grid-cols-[minmax(14rem,0.75fr)_minmax(0,1.25fr)]"
+        aria-labelledby="document-color-heading"
+      >
+        <div className="space-y-4">
+          <div>
+            <h2 id="document-color-heading" className="text-sm font-semibold text-foreground">
+              Document accent color
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Replace the gold accents in the original letterhead and documents. All other colors,
+              layout, and calculations stay the same.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Input
+              aria-label="Choose document accent color"
+              type="color"
+              className="h-12 w-16 cursor-pointer rounded-lg p-1"
+              value={s.document_color === "original" ? "#ffc81e" : s.document_color}
+              onChange={(e) => set("document_color", e.target.value)}
+            />
+            <div>
+              <p className="text-sm font-semibold">
+                {s.document_color === "original"
+                  ? "Original AIN colors"
+                  : s.document_color.toUpperCase()}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {s.document_color === "original"
+                  ? "Use the original letterhead colors"
+                  : "Custom accent"}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Document color presets">
+            {DOCUMENT_COLOR_PRESETS.map((color) => (
+              <button
+                key={color.name}
+                type="button"
+                aria-label={`${color.name} preset`}
+                aria-pressed={s.document_color.toLowerCase() === color.value}
+                title={color.name}
+                onClick={() => set("document_color", color.value)}
+                className="h-9 w-9 rounded-full border-2 border-background shadow-sm ring-1 ring-border transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                style={{ backgroundColor: color.swatch ?? color.value }}
+              />
+            ))}
+          </div>
+          <div className="flex items-center gap-3 rounded-lg border bg-muted/40 p-3">
+            <span
+              className="h-9 w-2 shrink-0 rounded-full"
+              style={{
+                backgroundColor: s.document_color === "original" ? "#ffc81e" : s.document_color,
+              }}
+            />
+            <div>
+              <p
+                className="text-xs font-semibold"
+                style={{ color: s.document_color === "original" ? "#b78500" : s.document_color }}
+              >
+                DOCUMENT ACCENT
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Preview updates automatically; save settings to keep this color.
+              </p>
+            </div>
+          </div>
+        </div>
+        <DocumentColorPreview key={s.document_color} settings={s} />
+      </section>
       <Button
         onClick={async () => {
           await save.mutateAsync(s);
