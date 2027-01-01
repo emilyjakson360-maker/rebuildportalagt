@@ -8,7 +8,13 @@ import type { MemberStatus } from "@/lib/workspace-access";
 
 const OPEN_PATHS = ["/login", "/auth", "/ain-control-access"];
 
-export function AuthShell({ children }: { children: ReactNode }) {
+export function AuthShell({
+  children,
+  cardClassName,
+}: {
+  children: ReactNode;
+  cardClassName?: string;
+}) {
   return (
     <main className="min-h-screen bg-surface md:grid md:grid-cols-[minmax(0,1.05fr)_minmax(24rem,0.95fr)]">
       <aside className="relative hidden min-h-screen overflow-hidden bg-hero px-10 py-10 text-primary-foreground md:flex md:flex-col xl:px-16">
@@ -20,13 +26,15 @@ export function AuthShell({ children }: { children: ReactNode }) {
           className="pointer-events-none absolute -right-16 top-12 h-[25rem] w-[25rem] rounded-full border border-white/10"
           aria-hidden
         />
-        <div className="relative flex items-center gap-3">
-          <span className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl bg-card shadow-card">
-            <img src={logo.url} alt="" className="h-10 w-10 object-contain" />
-          </span>
+        <div className="relative z-10 flex flex-col items-start gap-4 text-left">
+          <img
+            src={logo.url}
+            alt="AIN General Trading LLC"
+            className="block h-auto max-h-40 w-80 object-contain drop-shadow-[0_8px_20px_oklch(0_0_0_/_0.25)]"
+          />
           <span className="leading-tight">
-            <span className="block text-sm font-bold tracking-wide">AIN GENERAL TRADING LLC</span>
-            <span className="block text-[10px] font-semibold uppercase tracking-[0.22em] text-brand">
+            <span className="block text-lg font-bold tracking-wide">AIN GENERAL TRADING LLC</span>
+            <span className="mt-1 block text-[10px] font-semibold uppercase tracking-[0.22em] text-brand">
               Documents Studio
             </span>
           </span>
@@ -60,20 +68,24 @@ export function AuthShell({ children }: { children: ReactNode }) {
       <section className="relative flex min-h-screen items-center justify-center px-4 py-8 sm:px-8 md:px-8">
         <div className="absolute inset-x-0 top-0 h-1 bg-brand-gradient md:hidden" aria-hidden />
         <div className="w-full max-w-md">
-          <div className="mb-8 flex items-center justify-center gap-3 md:hidden">
-            <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl bg-card shadow-card">
-              <img src={logo.url} alt="" className="h-9 w-9 object-contain" />
-            </span>
+          <div className="mb-8 flex flex-col items-center justify-center gap-3 text-center md:hidden">
+            <img
+              src={logo.url}
+              alt="AIN General Trading LLC"
+              className="mx-auto block h-auto max-h-32 w-64 object-contain"
+            />
             <span className="leading-tight">
               <span className="block text-sm font-bold tracking-wide text-primary">
                 AIN GENERAL TRADING LLC
               </span>
-              <span className="block text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
+              <span className="mt-1 block text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
                 Documents Studio
               </span>
             </span>
           </div>
-          <div className="relative overflow-hidden rounded-2xl border bg-card p-6 shadow-lift sm:p-9">
+          <div
+            className={`relative overflow-hidden rounded-2xl border bg-card p-6 shadow-lift sm:p-9 ${cardClassName ?? ""}`}
+          >
             <div className="absolute inset-x-0 top-0 h-1 bg-brand-gradient" aria-hidden />
             {children}
           </div>

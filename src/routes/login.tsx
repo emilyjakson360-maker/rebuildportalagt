@@ -25,12 +25,15 @@ function LoginPage() {
     );
 
   return (
-    <AuthShell>
-      <div className="mb-5">
-        <h1 className="text-xl font-semibold text-foreground">
+    <AuthShell cardClassName="flex min-h-[430px] flex-col justify-center py-10 sm:py-14">
+      <div className="mb-8">
+        <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
+          Secure company workspace
+        </p>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
           {mode === "recover" ? "Set a new password" : "Sign in to your account"}
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
           Access your AIN company documents workspace.
         </p>
       </div>

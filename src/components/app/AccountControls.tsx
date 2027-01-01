@@ -257,10 +257,10 @@ export function AccountForm({
   }
 
   return (
-    <div className="space-y-4">
-      <form onSubmit={submit} className="space-y-3">
+    <div className="space-y-6">
+      <form onSubmit={submit} className="space-y-5">
         {mode !== "recover" && (
-          <label className="block space-y-1 text-sm font-medium">
+          <label className="block space-y-2 text-sm font-medium text-foreground">
             Email
             <Input
               type="email"
@@ -268,11 +268,12 @@ export function AccountForm({
               required
               value={email}
               onChange={(event) => setEmail(event.target.value)}
+              className="h-12 rounded-lg border-border/80 bg-surface px-4 shadow-sm focus-visible:bg-background"
             />
           </label>
         )}
         {mode !== "reset" && (
-          <label className="block space-y-1 text-sm font-medium">
+          <label className="block space-y-2 text-sm font-medium text-foreground">
             {mode === "recover" ? "New password" : "Password"}
             <Input
               type="password"
@@ -281,10 +282,15 @@ export function AccountForm({
               required
               value={password}
               onChange={(event) => setPassword(event.target.value)}
+              className="h-12 rounded-lg border-border/80 bg-surface px-4 shadow-sm focus-visible:bg-background"
             />
           </label>
         )}
-        <Button type="submit" className="w-full" disabled={busy}>
+        <Button
+          type="submit"
+          className="h-12 w-full rounded-lg text-sm font-semibold shadow-md transition-all hover:-translate-y-0.5 hover:shadow-lg"
+          disabled={busy}
+        >
           {busy
             ? "Please wait…"
             : mode === "signin"
@@ -302,7 +308,7 @@ export function AccountForm({
         </p>
       )}
       {mode !== "recover" && (
-        <div className="flex flex-wrap justify-between gap-2">
+        <div className="flex flex-wrap justify-between gap-2 border-t border-border/70 pt-4">
           <Button
             variant="link"
             size="sm"

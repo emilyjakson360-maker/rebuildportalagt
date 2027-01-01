@@ -247,6 +247,17 @@ function splitRow(row: RowPart, avail: number): [RowPart, RowPart] | null {
 
 const RIGHT = 573.8 + BORDER; // right edge of the products table
 
+function drawHeaderAccents(page: PDFPage) {
+  page.drawSvgPath("M 0 0 L 44 0 L 0 44 Z", { x: 0, y: H, color: C.head });
+  page.drawSvgPath("M 0 0 L 0 20 L 20 20 Z", { x: 0, y: H - 98, color: C.head });
+  page.drawLine({
+    start: { x: 240.5, y: H },
+    end: { x: 207.1, y: H - 120 },
+    thickness: 5,
+    color: C.black,
+  });
+}
+
 /**
  * Tax invoice header: title badge + bordered Invoice No. / Date box, Supplier / Client columns,
  * and a yellow reference bar whose two titles are editable per invoice.
@@ -455,9 +466,11 @@ function drawPageFrame(ctx: Ctx, page: PDFPage, first: boolean): number {
   if (doc.pdf_template === "minimalist") {
     page.drawPage(ctx.brand, { x: 0, y: H - 120, width: W, height: 120 });
     page.drawPage(ctx.bgCont, { x: 0, y: 0, width: W, height: H - CONT_CUT });
+    drawHeaderAccents(page);
     return drawPremiumCorporateHeader(ctx, page);
   }
   page.drawPage(ctx.bg, { x: 0, y: 0, width: W, height: H });
+  drawHeaderAccents(page);
 
   if (doc.type === "tax_invoice") return drawInvoiceHeader(ctx, page);
   if (doc.type === "delivery_note") {
@@ -837,12 +850,28 @@ export async function generateDocumentPdf(
     const left = 18;
     const right = RIGHT;
     const s = `Page ${i + 1} of ${pages.length}`;
-    const pageWidth = width(reg, s, 7);
-    const identity = `${titles[doc.type].toUpperCase()}  |  ${clean(doc.number).trim()}`;
-    rect(p, left, 774, right, 786, colors.navy);
-    rect(p, left, 774, left + 3, 786, C.head);
-    text(p, identity, left + 9, 782.5, bold, fitSize(bold, identity, 7.2, right - left - pageWidth - 35), C.head);
-    text(p, s, right - 8 - pageWidth, 782.5, reg, 7, C.light);
+    const pageFontSize = 7.1;
+    const pageWidth = width(bold, s, pageFontSize) + 18;
+    const badgeLeft = right - 7 - pageWidth;
+    const title = titles[doc.type].toUpperCase();
+    const number = clean(doc.number).trim();
+    const titleSize = 7.2;
+    const titleWidth = width(bold, title, titleSize);
+    const titleLeft = left + 8;
+    const titleRight = titleLeft + titleWidth + 14;
+    const numberText = `|  ${number}`;
+    const numberX = titleRight + 8;
+    const numberSize = fitSize(bold, numberText, 8.2, badgeLeft - numberX - 10);
+
+    rect(p, left, 762.5, right, 778.5, colors.navy);
+    rect(p, left, 762.5, right, 763.8, C.head);
+    rect(p, left, 762.5, left + 2, 778.5, C.head);
+    rect(p, titleLeft, 765, titleRight, 776, colors.grand);
+    text(p, title, titleLeft + 7, 773.8, bold, titleSize, colors.navy);
+    text(p, numberText, numberX, 773.8, bold, numberSize, C.light);
+    rect(p, badgeLeft, 764.5, right - 7, 776.5, colors.light);
+    frame(p, badgeLeft, 764.5, right - 7, 776.5, C.head, 0.55);
+    text(p, s, badgeLeft + 9, 773.8, bold, pageFontSize, colors.navy);
   });
 
   return pdf.save();
