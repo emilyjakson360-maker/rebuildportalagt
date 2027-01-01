@@ -377,14 +377,19 @@ function getPurchaseOrderBillTo(lines: string[]): Partial<CustomerInfo> | null {
   );
   if (trnIndex < 0) return null;
 
+  const companySuffix =
+    /^(.*?\b(?:L\.?L\.?C\.?|FZE|FZC|PJSC|LTD|LIMITED|INC)\b)(?:\s+(.+))?$/i;
   let companyEnd = -1;
+  let companyMatch: RegExpExecArray | null = null;
   for (let index = trnIndex - 1; index > billToHeader; index--) {
-    if (/(?:\bL\.?L\.?C\.?|\b(?:FZE|FZC|PJSC|LTD|LIMITED|INC))\s*$/i.test(lines[index]!)) {
+    const match = companySuffix.exec(lines[index]!);
+    if (match) {
       companyEnd = index;
+      companyMatch = match;
       break;
     }
   }
-  if (companyEnd < 0) return null;
+  if (companyEnd < 0 || !companyMatch) return null;
 
   let companyStart = companyEnd;
   while (companyStart > billToHeader + 1) {
@@ -395,8 +400,10 @@ function getPurchaseOrderBillTo(lines: string[]): Partial<CustomerInfo> | null {
 
   const trn = /\bTRN\s*[:#-]\s*([A-Z0-9-]+)/i.exec(lines[trnIndex]!)?.[1] ?? "";
   return {
-    company_name: lines.slice(companyStart, companyEnd + 1).join(" "),
-    address: lines.slice(companyEnd + 1, trnIndex).join("\n"),
+    company_name: [...lines.slice(companyStart, companyEnd), companyMatch[1]!.trim()].join(" "),
+    address: [companyMatch[2]?.trim(), ...lines.slice(companyEnd + 1, trnIndex)]
+      .filter(Boolean)
+      .join("\n"),
     trn,
   };
 }
@@ -418,9 +425,21 @@ function extractPurchaseOrderItems(lines: string[], uncertainties: string[]): Ex
   const repeatedPageHeaders = new Set<string>();
   lines.forEach((line, index) => {
     if (!/^page\s+\d+\s+of\s+\d+$/i.test(line)) return;
-    const followingLine = lines[index + 1];
-    if (followingLine && !rowStartPattern.test(followingLine)) {
-      repeatedPageHeaders.add(followingLine);
+    for (let headerIndex = index + 1; headerIndex <= index + 4; headerIndex++) {
+      const headerLine = lines[headerIndex];
+      if (!headerLine || rowStartPattern.test(headerLine)) break;
+      if (headerIndex === index + 1) {
+        repeatedPageHeaders.add(headerLine);
+        continue;
+      }
+      if (
+        headerLine === headerLine.toUpperCase() &&
+        /\b(?:ENGINEERING|CONTRACTING|TRADING|L\.?L\.?C\.?|LLC|FZE|FZC|PJSC|LTD|LIMITED)\b/i.test(
+          headerLine,
+        )
+      ) {
+        repeatedPageHeaders.add(headerLine);
+      }
     }
   });
   lines.forEach((line, index) => {

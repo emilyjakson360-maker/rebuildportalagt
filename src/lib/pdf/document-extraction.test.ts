@@ -356,6 +356,61 @@ describe("local PDF document text extraction", () => {
     expect(result.uncertainties).toEqual([]);
   });
 
+  it("extracts Bill To details and the last row before a repeated page header", () => {
+    const result = extractDocumentData([
+      [
+        "PURCHASE ORDER",
+        "Supplier Name Ship/Deliver To Client Bill To Location",
+        "Ain General Trading LLC, 1ST",
+        "Emaar Square, Building No. 3",
+        "AG ENGINEERING AND POWER",
+        "CONTRACTING L.L.C DXB",
+        "United Arab Emirates",
+        "TRN: 100512657600003",
+        "PO No. PO6211-0057693 /",
+        "PR00179533",
+        "Sl. No Item Number Description Qty UOM Unit Price Amount Tax Amt Total Amount",
+        "9 PE-0053576 Safety Uniforms ITEM DESCRIPTION: COVERALL; DISPOSABLE;",
+        "GSM: 50 GSM - HEAVY DUTY; TYPE:HOODED SECURITY PROTECTION CLOTHING",
+        "40 ea 8.800 352.00 17.60 369.60",
+      ].join("\n"),
+      [
+        "Page 2 of 4",
+        "AG ENGINEERING AND POWER",
+        "CONTRACTING L.L.C",
+        "10 PE-0006037 Accessories- Construction SAFETY SHOE COVER;",
+        "DISPOSABLE PLASTIC; COLOR:BLUE; MAKE:-ANY",
+        "2 ea 12.800 25.60 1.28 26.88",
+      ].join("\n"),
+    ]);
+
+    expect(result.fields.po_number).toBe("PO6211-0057693");
+    expect(result.fields.customer).toMatchObject({
+      company_name: "AG ENGINEERING AND POWER CONTRACTING L.L.C",
+      address: "DXB\nUnited Arab Emirates",
+      trn: "100512657600003",
+    });
+    expect(result.items).toEqual([
+      {
+        description:
+          "Safety Uniforms ITEM DESCRIPTION: COVERALL; DISPOSABLE; GSM: 50 GSM - HEAVY DUTY; TYPE:HOODED SECURITY PROTECTION CLOTHING",
+        details: "",
+        quantity: "40",
+        unit: "ea",
+        unit_price: "8.800",
+      },
+      {
+        description:
+          "Accessories- Construction SAFETY SHOE COVER; DISPOSABLE PLASTIC; COLOR:BLUE; MAKE:-ANY",
+        details: "",
+        quantity: "2",
+        unit: "ea",
+        unit_price: "12.800",
+      },
+    ]);
+    expect(result.uncertainties).toEqual([]);
+  });
+
   it.each(alGhurairBillToVersions)(
     "extracts only the $name PO fields and all 38 ordered item rows",
     ({ addressLines, address }) => {
