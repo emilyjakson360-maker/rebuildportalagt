@@ -62,7 +62,7 @@ describe("PDF extraction JSON mapping", () => {
     expect(imported.ok).toBe(true);
   });
 
-  it("maps a PO number to the invoice reference, not its new invoice number", () => {
+  it.each(DOC_TYPES)("maps a customer PO number to the %s reference field", (type) => {
     const extraction = extractDocumentData([
       [
         "CUSTOMER PURCHASE ORDER",
@@ -73,11 +73,16 @@ describe("PDF extraction JSON mapping", () => {
         "Power cable 2 Roll 25.00",
       ].join("\n"),
     ]);
-    const output = buildDocumentJson(extraction, "tax_invoice");
+    const output = buildDocumentJson(extraction, type);
 
     expect(output["reference"]).toBe("PO-500");
     expect(output["number"]).toBe("");
     expect(output["date"]).toBe("");
+    expect(
+      getDocumentExtractionWarnings({ ...extraction, targetType: type }).some((warning) =>
+        warning.includes("not a separate field"),
+      ),
+    ).toBe(false);
   });
 
   it("uses the current template settings when extracted values are missing", () => {

@@ -42,6 +42,10 @@ function makePages(): PdfPageExtraction[] {
   return [{ pageNumber: 1, text: purchaseOrderText, source: "text" }];
 }
 
+function openPdfImport() {
+  fireEvent.click(screen.getByRole("button", { name: "Import from PO PDF" }));
+}
+
 describe("Purchase Order PDF import in document creation", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -81,6 +85,7 @@ describe("Purchase Order PDF import in document creation", () => {
           onApplyJson={onApplyJson}
         />,
       );
+      openPdfImport();
       fireEvent.change(screen.getByLabelText("Purchase Order PDF file"), {
         target: { files: [file] },
       });
@@ -128,7 +133,7 @@ describe("Purchase Order PDF import in document creation", () => {
       expect((generated["customer"] as Record<string, unknown>)["trn"]).toBe(
         type === "delivery_note" ? undefined : "100249806900003",
       );
-      expect(generated["reference"]).toBe(type === "quotation" ? "" : "PO9728-0017340");
+      expect(generated["reference"]).toBe("PO9728-0017340");
       const generatedItems = generated["items"] as Record<string, unknown>[];
       expect(generatedItems).toHaveLength(2);
       expect(generatedItems[0]).toMatchObject({
@@ -149,7 +154,7 @@ describe("Purchase Order PDF import in document creation", () => {
         number: "DOC-2027-001",
         date: "2027-01-02",
         due_date: "2027-02-02",
-        reference: type === "quotation" ? "Existing reference" : "PO9728-0017340",
+        reference: "PO9728-0017340",
         discount: 25,
         vat_enabled: false,
         vat_rate: 0,
@@ -176,9 +181,8 @@ describe("Purchase Order PDF import in document creation", () => {
       expect(applied.totals).toEqual(
         computeTotals(applied.items, applied.discount, applied.vat_enabled, applied.vat_rate),
       );
-      expect(screen.getByRole("status")).toHaveTextContent(
-        `PO data applied to the ${documentLabel.toLowerCase()}.`,
-      );
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(screen.getByRole("button", { name: "Import from PO PDF" })).toBeInTheDocument();
     },
   );
 
@@ -205,6 +209,7 @@ describe("Purchase Order PDF import in document creation", () => {
         onApplyJson={vi.fn(() => null)}
       />,
     );
+    openPdfImport();
     fireEvent.change(screen.getByLabelText("Purchase Order PDF file"), {
       target: {
         files: [new File(["%PDF-1.7\nsample"], "scanned-po.pdf", { type: "application/pdf" })],
@@ -231,6 +236,7 @@ describe("Purchase Order PDF import in document creation", () => {
         onApplyJson={vi.fn(() => null)}
       />,
     );
+    openPdfImport();
     fireEvent.change(screen.getByLabelText("Purchase Order PDF file"), {
       target: { files: [new File(["not a PDF"], "notes.txt", { type: "text/plain" })] },
     });
@@ -259,6 +265,7 @@ describe("Purchase Order PDF import in document creation", () => {
           onApplyJson={onApplyJson}
         />,
       );
+      openPdfImport();
       fireEvent.change(screen.getByLabelText("Purchase Order PDF file"), {
         target: {
           files: [new File(["%PDF-1.7\nsample"], "incomplete-po.pdf", { type: "application/pdf" })],

@@ -27,7 +27,6 @@ import { StatusBadge } from "./StatusBadge";
 import { EmailComposeDialog } from "./EmailComposeDialog";
 import { JsonImportDialog } from "./JsonImportDialog";
 import { PurchaseOrderPdfImport } from "./PurchaseOrderPdfImport";
-import { PoHistoryDialog, PoImageImportDialog } from "./PoImportDialogs";
 import { usePdfBytes } from "@/hooks/use-pdf-bytes";
 import { blankDocument, blankItem, newId, DEFAULT_PO_LABEL, DEFAULT_PROJECT_LABEL } from "@/lib/defaults";
 import { computeTotals, formatMoney, lineAmount } from "@/lib/calc";
@@ -504,26 +503,23 @@ export function DocumentEditor({ initial, settings, isNew, autoNumber }: Props) 
         <p className="mt-2 text-xs text-muted-foreground">Same logo, signature and stamp · A4 print-ready · Applied to preview, PDF and email attachment.</p>
       </Section>
 
-      {isNew && (
-        <div className="mb-4">
-          <PurchaseOrderPdfImport
-            currentDoc={doc}
-            settings={settings}
-            onApplyJson={applyGeneratedJson}
-          />
-        </div>
-      )}
-
       <div className="animate-fade-up mb-4 flex flex-col gap-2 rounded-xl border bg-card px-4 py-3 shadow-card sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2 text-sm">
           <span className="bg-brand-gradient h-4 w-1 rounded-full" aria-hidden />
           <span className="font-semibold text-primary">Fill this {DOC_LABEL[doc.type]}</span>
-          <span className="hidden text-muted-foreground md:inline">— type it in, or fill it from:</span>
+          <span className="hidden text-muted-foreground md:inline">
+            — type it in, or import from:
+          </span>
         </div>
         <div className="flex flex-wrap gap-2">
+          {isNew && (
+            <PurchaseOrderPdfImport
+              currentDoc={doc}
+              settings={settings}
+              onApplyJson={applyGeneratedJson}
+            />
+          )}
           <JsonImportDialog doc={doc} onImport={importDoc} />
-          <PoImageImportDialog doc={doc} settings={settings} onImport={importDoc} />
-          <PoHistoryDialog doc={doc} onImport={importDoc} />
         </div>
       </div>
 

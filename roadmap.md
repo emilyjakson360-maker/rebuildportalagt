@@ -21,7 +21,7 @@
 - [x] Dashboard, document editor with live preview, document list, customers, settings
 - [x] No login, no server: store all data in the browser (IndexedDB) + backup/restore
 - [x] AI JSON Import: "Import Data" on quotation / delivery note / tax invoice screens (copy template, paste ChatGPT JSON, fill form)
-- [x] Import Data from Image (Gemini PO extraction) + Use Existing PO Data / PO History, saved in browser storage, reused across all three documents
+- [x] Removed Import Data from Image and its saved-PO reuse/history; kept JSON and local PDF import workflows
 - [x] Remove the signer's name and title from the signature block (keep signature, company line and stamp)
 - [x] Polish the app screens (dashboard, forms, lists, settings) in the navy and gold style
 - [x] Subtle styling for the PDF documents, keeping the original letterhead

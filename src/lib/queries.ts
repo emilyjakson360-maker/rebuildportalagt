@@ -1,20 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as store from "./store";
-import { poRepository } from "./po-store";
 import type { Customer, DocumentRecord, Settings } from "./types";
 
 export const qk = {
   documents: ["documents"],
   customers: ["customers"],
   settings: ["settings"],
-  purchaseOrders: ["purchase-orders"],
 } as const;
 
 export function useDocuments(enabled = true) {
   return useQuery({ queryKey: qk.documents, queryFn: store.listDocuments, enabled });
-}
-export function usePurchaseOrders(enabled = true) {
-  return useQuery({ queryKey: qk.purchaseOrders, queryFn: () => poRepository.list(), enabled });
 }
 export function useCustomers() {
   return useQuery({ queryKey: qk.customers, queryFn: store.listCustomers });

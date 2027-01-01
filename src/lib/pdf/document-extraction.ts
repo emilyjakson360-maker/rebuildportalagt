@@ -736,16 +736,6 @@ export function getDocumentExtractionWarnings(extraction: PdfDocumentExtraction)
   }
   if (!targetType) warnings.push("Select a JSON target document type.");
   if (
-    targetType &&
-    extraction.sourceType === "customer_po" &&
-    targetType !== "tax_invoice" &&
-    extraction.fields.po_number
-  ) {
-    warnings.push(
-      `The PO number is not a separate field in the ${targetType.replace("_", " ")} template and will not be included.`,
-    );
-  }
-  if (
     targetType === "tax_invoice" &&
     extraction.fields.po_number &&
     extraction.fields.reference &&

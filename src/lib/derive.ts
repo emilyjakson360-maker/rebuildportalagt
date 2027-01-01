@@ -15,7 +15,6 @@ export function deriveDocument(source: DocumentRecord, type: DocType, settings: 
     discount: source.discount,
     notes: source.notes,
     source_id: source.id,
-    po_record_id: source.po_record_id ?? null,
   };
   if (type !== "delivery_note") {
     d.vat_enabled = source.type === "delivery_note" ? base.vat_enabled : source.vat_enabled;

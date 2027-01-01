@@ -92,7 +92,6 @@ export function blankDocument(type: DocType, settings: Settings): DocumentRecord
     terms: settings.quotation_terms,
     totals: computeTotals(items, 0, vatEnabled, settings.vat_rate),
     source_id: null,
-    po_record_id: null,
     created_at: now,
     updated_at: now,
   };

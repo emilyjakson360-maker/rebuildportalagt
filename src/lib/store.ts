@@ -14,7 +14,6 @@ import {
   copyLocalQuotations,
 } from "./cloud-documents";
 import { validateDocument } from "./document-validation";
-import { poRepository, type PoRecord } from "./po-store";
 
 /**
  * Quotations, invoices and delivery notes save to authenticated Cloud; customers and
@@ -224,15 +223,12 @@ export interface Backup {
   settings: Settings;
   customers: Customer[];
   documents: DocumentRecord[];
-  /** Saved Purchase Orders (added later; older backups do not have it). */
-  po_records?: PoRecord[];
 }
 export async function exportBackup(): Promise<Backup> {
-  const [settings, customers, documents, po_records] = await Promise.all([
+  const [settings, customers, documents] = await Promise.all([
     getSettings(),
     listCustomers(),
     listDocuments(),
-    poRepository.list().catch(() => [] as PoRecord[]),
   ]);
   return {
     app: "ain-documents",
@@ -241,7 +237,6 @@ export async function exportBackup(): Promise<Backup> {
     settings,
     customers,
     documents,
-    po_records,
   };
 }
 export async function importBackup(data: Backup) {
@@ -255,5 +250,4 @@ export async function importBackup(data: Backup) {
   await saveSettings(mergeSettings(data.settings));
   for (const c of data.customers) await tx("customers", "readwrite", (s) => s.put(c));
   for (const d of data.documents) await tx("documents", "readwrite", (s) => s.put(d));
-  if (Array.isArray(data.po_records)) await poRepository.merge(data.po_records);
 }

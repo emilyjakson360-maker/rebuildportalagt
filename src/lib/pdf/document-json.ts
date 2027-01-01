@@ -44,7 +44,8 @@ export function buildDocumentJson(
   }
 
   const reference =
-    targetType === "tax_invoice" && extraction.fields.po_number
+    extraction.fields.po_number &&
+    (extraction.sourceType === "customer_po" || targetType === "tax_invoice")
       ? extraction.fields.po_number
       : extraction.fields.reference;
   if (reference) setIfSupported(output, "reference", reference);

@@ -10,7 +10,15 @@ import {
 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Field, Section } from "@/components/app/fields";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Field } from "@/components/app/fields";
 import { Input } from "@/components/ui/input";
 import { DOC_LABEL, type DocType } from "@/lib/types";
 import {
@@ -119,7 +127,6 @@ function preserveUnmappedValues(jsonText: string, type: DocType): string {
       "number",
       "date",
       "validity",
-      "reference",
       "show_contact",
       "discount",
       "vat_enabled",
@@ -169,6 +176,7 @@ function preserveUnmappedValues(jsonText: string, type: DocType): string {
 
 export function PurchaseOrderPdfImport({ currentDoc, settings, onApplyJson }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -228,14 +236,7 @@ export function PurchaseOrderPdfImport({ currentDoc, settings, onApplyJson }: Pr
 
   async function prepareDocumentData(extracted: PdfDocumentExtraction) {
     const targetType = currentDoc.type;
-    const documentExtraction = {
-      ...extracted,
-      targetType,
-      fields:
-        targetType === "delivery_note"
-          ? { ...extracted.fields, reference: extracted.fields.po_number }
-          : extracted.fields,
-    };
+    const documentExtraction = { ...extracted, targetType };
     setWarnings([
       ...new Set([
         ...getDocumentExtractionWarnings(documentExtraction),
@@ -374,6 +375,7 @@ export function PurchaseOrderPdfImport({ currentDoc, settings, onApplyJson }: Pr
     }
     setApplied(true);
     setError(null);
+    setOpen(false);
   }
 
   function updateItemField(
@@ -419,272 +421,311 @@ export function PurchaseOrderPdfImport({ currentDoc, settings, onApplyJson }: Pr
   const activeStepIndex = step ? STEPS.findIndex((item) => item.id === step) : -1;
 
   return (
-    <Section title="Import from PO PDF">
-      <div className="space-y-4">
-        <p className="text-sm text-muted-foreground">
-          Extract a Purchase Order locally and review the prepared document data before applying it.
-          The PDF stays in this browser.
-        </p>
-
-        <div
-          role="region"
-          aria-label="Purchase Order PDF drop zone"
-          onDragOver={(event) => {
-            event.preventDefault();
-            if (!busy) setDragging(true);
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={handleDrop}
-          className={cn(
-            "flex min-h-36 flex-col items-center justify-center rounded-lg border-2 border-dashed px-4 py-6 text-center transition-colors",
-            dragging ? "border-primary bg-accent/60" : "border-border bg-surface/50",
-            busy && "pointer-events-none opacity-70",
-          )}
-        >
-          <FileText className="mb-2 h-7 w-7 text-primary" aria-hidden />
-          <p className="font-medium">Drop a Purchase Order PDF here</p>
-          <p className="mt-1 text-sm text-muted-foreground">or choose a file from your device</p>
-          <input
-            ref={inputRef}
-            type="file"
-            accept=".pdf,application/pdf"
-            aria-label="Purchase Order PDF file"
-            className="sr-only"
-            disabled={busy}
-            onChange={(event) => {
-              chooseFile(event.currentTarget.files?.[0]);
-              event.currentTarget.value = "";
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (nextOpen && applied) reset();
+        setOpen(nextOpen);
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button type="button" variant="outline" size="sm">
+          <FileText className="h-4 w-4" aria-hidden /> Import from PO PDF
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Import from PO PDF</DialogTitle>
+          <DialogDescription>
+            Extract a Purchase Order locally and review the prepared document data before applying
+            it. The PDF stays in this browser.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div
+            role="region"
+            aria-label="Purchase Order PDF drop zone"
+            onDragOver={(event) => {
+              event.preventDefault();
+              if (!busy) setDragging(true);
             }}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            className="mt-3"
-            disabled={busy}
-            onClick={() => inputRef.current?.click()}
-          >
-            <Upload aria-hidden /> Browse PDF
-          </Button>
-        </div>
-
-        {file && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-background px-3 py-2.5">
-            <div className="min-w-0">
-              <p className="truncate text-sm font-medium">{file.name}</p>
-              <p className="text-xs text-muted-foreground">{formatFileSize(file.size)}</p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" onClick={processPdf} disabled={busy || Boolean(jsonText)}>
-                {busy ? <Loader2 className="animate-spin" aria-hidden /> : <FileText aria-hidden />}
-                {busy ? "Processing…" : jsonText ? "PO data ready" : "Extract PO Data"}
-              </Button>
-              <Button type="button" variant="outline" onClick={reset} disabled={busy}>
-                <RotateCcw aria-hidden /> Reset
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {busy && step && (
-          <div className="space-y-4 rounded-lg border bg-surface/50 p-4" aria-live="polite">
-            <div>
-              <p className="font-medium text-primary">{STEPS[activeStepIndex]?.label}</p>
-              <p className="mt-1 text-sm text-muted-foreground">{progressText}</p>
-            </div>
-            <div
-              role="progressbar"
-              aria-label="PO PDF processing progress"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={step === "reading" ? (pdfProgressValue ?? undefined) : undefined}
-              aria-valuetext={progressText}
-              className="relative h-2 w-full overflow-hidden rounded-full bg-primary/15"
-            >
-              {step === "reading" && pdfProgressValue !== null ? (
-                <>
-                  <div
-                    className="h-full rounded-full bg-primary transition-[width] duration-300"
-                    style={{ width: `${pdfProgressValue}%` }}
-                  />
-                  {pdfProgress?.stage === "text" && pdfProgress.ocrProgress === undefined && (
-                    <div
-                      className="absolute inset-y-0 overflow-hidden"
-                      style={{
-                        left: `${pdfProgressValue}%`,
-                        width: `${100 / pdfProgress.totalPages}%`,
-                      }}
-                    >
-                      <div className="po-pdf-progress-indeterminate h-full w-1/2 rounded-full bg-primary/60" />
-                    </div>
-                  )}
-                </>
-              ) : (
-                <div className="po-pdf-progress-indeterminate h-full w-1/3 rounded-full bg-primary" />
-              )}
-            </div>
-            <ol className="grid gap-2 sm:grid-cols-2" aria-label="Processing stages">
-              {STEPS.map((item, index) => {
-                const complete = step === null || index < activeStepIndex;
-                const active = item.id === step;
-                return (
-                  <li
-                    key={item.id}
-                    className={cn(
-                      "flex items-center gap-2 rounded-md border px-3 py-2 text-sm",
-                      active && "border-primary/50 bg-primary/5 font-medium text-primary",
-                      complete && "text-muted-foreground",
-                    )}
-                  >
-                    {complete ? (
-                      <Check className="h-4 w-4 shrink-0" aria-hidden />
-                    ) : active ? (
-                      <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden />
-                    ) : (
-                      <span className="h-4 w-4 shrink-0 rounded-full border" aria-hidden />
-                    )}
-                    {item.label}
-                  </li>
-                );
-              })}
-            </ol>
-            <p className="text-xs text-muted-foreground">
-              Processing runs locally. Reset is available when processing finishes.
-            </p>
-          </div>
-        )}
-
-        {error && (
-          <Alert variant="destructive">
-            <AlertCircle className="h-4 w-4" aria-hidden />
-            <AlertTitle>Could not prepare quotation data</AlertTitle>
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-
-        {extraction && !jsonText && !busy && (
-          <div className="space-y-4 rounded-lg border bg-background p-4">
-            {incompleteItems.length > 0 && (
-              <>
-                <Alert>
-                  <AlertCircle className="h-4 w-4" aria-hidden />
-                  <AlertTitle>Some PO items need review</AlertTitle>
-                  <AlertDescription>
-                    Apply is unavailable until every item has a readable description, quantity,
-                    unit, and unit price. Correct the flagged values below; no defaults will be
-                    inserted.
-                  </AlertDescription>
-                </Alert>
-                <div className="space-y-3">
-                  {incompleteItems.map(({ index, fields }) => {
-                    const item = extraction.items[index]!;
-                    return (
-                      <div key={index} className="rounded-lg border border-amber-500/40 p-3">
-                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                          <p className="font-medium">PO item {index + 1} needs review</p>
-                          <p className="text-sm text-amber-800">
-                            Missing or unreadable: {fields.join(", ")}
-                          </p>
-                        </div>
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          <Field label="Description" htmlFor={`po-item-${index + 1}-description`}>
-                            <Input
-                              id={`po-item-${index + 1}-description`}
-                              value={item.description}
-                              onChange={(event) =>
-                                updateItemField(index, "description", event.currentTarget.value)
-                              }
-                            />
-                          </Field>
-                          <Field label="Quantity" htmlFor={`po-item-${index + 1}-quantity`}>
-                            <Input
-                              id={`po-item-${index + 1}-quantity`}
-                              inputMode="decimal"
-                              value={item.quantity}
-                              onChange={(event) =>
-                                updateItemField(index, "quantity", event.currentTarget.value)
-                              }
-                            />
-                          </Field>
-                          <Field label="Unit (UOM)" htmlFor={`po-item-${index + 1}-unit`}>
-                            <Input
-                              id={`po-item-${index + 1}-unit`}
-                              value={item.unit}
-                              onChange={(event) =>
-                                updateItemField(index, "unit", event.currentTarget.value)
-                              }
-                            />
-                          </Field>
-                          <Field label="Unit Price" htmlFor={`po-item-${index + 1}-unit-price`}>
-                            <Input
-                              id={`po-item-${index + 1}-unit-price`}
-                              inputMode="decimal"
-                              value={item.unit_price}
-                              onChange={(event) =>
-                                updateItemField(index, "unit_price", event.currentTarget.value)
-                              }
-                            />
-                          </Field>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </>
+            onDragLeave={() => setDragging(false)}
+            onDrop={handleDrop}
+            className={cn(
+              "flex min-h-36 flex-col items-center justify-center rounded-lg border-2 border-dashed px-4 py-6 text-center transition-colors",
+              dragging ? "border-primary bg-accent/60" : "border-border bg-surface/50",
+              busy && "pointer-events-none opacity-70",
             )}
+          >
+            <FileText className="mb-2 h-7 w-7 text-primary" aria-hidden />
+            <p className="font-medium">Drop a Purchase Order PDF here</p>
+            <p className="mt-1 text-sm text-muted-foreground">or choose a file from your device</p>
+            <input
+              ref={inputRef}
+              type="file"
+              accept=".pdf,application/pdf"
+              aria-label="Purchase Order PDF file"
+              className="sr-only"
+              disabled={busy}
+              onChange={(event) => {
+                chooseFile(event.currentTarget.files?.[0]);
+                event.currentTarget.value = "";
+              }}
+            />
             <Button
               type="button"
-              onClick={continuePreparation}
-              disabled={busy || incompleteItems.length > 0}
+              variant="outline"
+              className="mt-3"
+              disabled={busy}
+              onClick={() => inputRef.current?.click()}
             >
-              {busy ? <Loader2 className="animate-spin" aria-hidden /> : <Check aria-hidden />}
-              Generate Document Data
+              <Upload aria-hidden /> Browse PDF
             </Button>
           </div>
-        )}
 
-        {jsonText && summary && (
-          <div className="space-y-4 rounded-lg border border-emerald-600/30 bg-emerald-600/5 p-4">
-            <div className="flex items-start gap-3">
-              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" aria-hidden />
-              <div>
-                <p className="font-semibold text-emerald-800">
-                  {DOC_LABEL[currentDoc.type]} data is ready
-                </p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {summary.companyName || "Customer not identified"}
-                  {summary.poNumber ? ` · PO ${summary.poNumber}` : ""}
-                  {` · ${summary.itemCount} ${summary.itemCount === 1 ? "item" : "items"}`}
-                </p>
+          {file && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-background px-3 py-2.5">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium">{file.name}</p>
+                <p className="text-xs text-muted-foreground">{formatFileSize(file.size)}</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" onClick={processPdf} disabled={busy || Boolean(jsonText)}>
+                  {busy ? (
+                    <Loader2 className="animate-spin" aria-hidden />
+                  ) : (
+                    <FileText aria-hidden />
+                  )}
+                  {busy ? "Processing…" : jsonText ? "PO data ready" : "Extract PO Data"}
+                </Button>
+                <Button type="button" variant="outline" onClick={reset} disabled={busy}>
+                  <RotateCcw aria-hidden /> Reset
+                </Button>
               </div>
             </div>
-            {warnings.length > 0 && (
-              <Alert>
-                <AlertCircle className="h-4 w-4" aria-hidden />
-                <AlertTitle>Review extracted information</AlertTitle>
-                <AlertDescription>
-                  <ul className="list-disc space-y-1 pl-4">
-                    {warnings.map((warning) => (
-                      <li key={warning}>{warning}</li>
-                    ))}
-                  </ul>
-                </AlertDescription>
-              </Alert>
-            )}
-            {applied && (
-              <p role="status" className="text-sm font-medium text-emerald-800">
-                PO data applied to the {DOC_LABEL[currentDoc.type].toLowerCase()}. Review the form
-                and totals before saving.
+          )}
+
+          {busy && step && (
+            <div
+              className="space-y-4 rounded-xl border border-primary/15 bg-gradient-to-br from-primary/[0.06] via-card to-accent/[0.08] p-4 shadow-sm sm:p-5"
+              aria-live="polite"
+            >
+              <div className="flex items-start gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
+                  <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-semibold text-primary">{STEPS[activeStepIndex]?.label}</p>
+                    <span className="rounded-full border border-primary/15 bg-background/80 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-primary">
+                      Step {activeStepIndex + 1} of {STEPS.length}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm text-muted-foreground">{progressText}</p>
+                </div>
+              </div>
+              <div
+                role="progressbar"
+                aria-label="PO PDF processing progress"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={step === "reading" ? (pdfProgressValue ?? undefined) : undefined}
+                aria-valuetext={progressText}
+                className="relative h-2.5 w-full overflow-hidden rounded-full bg-primary/10"
+              >
+                {step === "reading" && pdfProgressValue !== null ? (
+                  <>
+                    <div
+                      className="h-full rounded-full bg-brand-gradient transition-[width] duration-300"
+                      style={{ width: `${pdfProgressValue}%` }}
+                    />
+                    {pdfProgress?.stage === "text" && pdfProgress.ocrProgress === undefined && (
+                      <div
+                        className="absolute inset-y-0 overflow-hidden"
+                        style={{
+                          left: `${pdfProgressValue}%`,
+                          width: `${100 / pdfProgress.totalPages}%`,
+                        }}
+                      >
+                        <div className="po-pdf-progress-indeterminate h-full w-1/2 rounded-full bg-primary/60" />
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div className="po-pdf-progress-indeterminate h-full w-1/3 rounded-full bg-primary" />
+                )}
+              </div>
+              <ol
+                className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5"
+                aria-label="Processing stages"
+              >
+                {STEPS.map((item, index) => {
+                  const complete = step === null || index < activeStepIndex;
+                  const active = item.id === step;
+                  return (
+                    <li
+                      key={item.id}
+                      className={cn(
+                        "flex min-h-14 items-center gap-2 rounded-lg border bg-background/70 px-2.5 py-2 text-xs transition-colors",
+                        active &&
+                          "border-primary/40 bg-primary/5 font-semibold text-primary shadow-sm",
+                        complete && "text-muted-foreground",
+                      )}
+                    >
+                      {complete ? (
+                        <Check className="h-4 w-4 shrink-0" aria-hidden />
+                      ) : active ? (
+                        <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden />
+                      ) : (
+                        <span className="h-4 w-4 shrink-0 rounded-full border" aria-hidden />
+                      )}
+                      {item.label}
+                    </li>
+                  );
+                })}
+              </ol>
+              <p className="text-xs text-muted-foreground">
+                Your PDF is processed locally in this browser. You can close this window at any
+                time.
               </p>
-            )}
-            <Button type="button" onClick={applyToDocument} disabled={applied}>
-              <Check aria-hidden />
-              {applied
-                ? `Applied to ${DOC_LABEL[currentDoc.type]}`
-                : `Apply to ${DOC_LABEL[currentDoc.type]}`}
-            </Button>
-          </div>
-        )}
-      </div>
-    </Section>
+            </div>
+          )}
+
+          {error && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" aria-hidden />
+              <AlertTitle>
+                Could not prepare {DOC_LABEL[currentDoc.type].toLowerCase()} data
+              </AlertTitle>
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+
+          {extraction && !jsonText && !busy && (
+            <div className="space-y-4 rounded-lg border bg-background p-4">
+              {incompleteItems.length > 0 && (
+                <>
+                  <Alert>
+                    <AlertCircle className="h-4 w-4" aria-hidden />
+                    <AlertTitle>Some PO items need review</AlertTitle>
+                    <AlertDescription>
+                      Apply is unavailable until every item has a readable description, quantity,
+                      unit, and unit price. Correct the flagged values below; no defaults will be
+                      inserted.
+                    </AlertDescription>
+                  </Alert>
+                  <div className="space-y-3">
+                    {incompleteItems.map(({ index, fields }) => {
+                      const item = extraction.items[index]!;
+                      return (
+                        <div key={index} className="rounded-lg border border-amber-500/40 p-3">
+                          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                            <p className="font-medium">PO item {index + 1} needs review</p>
+                            <p className="text-sm text-amber-800">
+                              Missing or unreadable: {fields.join(", ")}
+                            </p>
+                          </div>
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            <Field label="Description" htmlFor={`po-item-${index + 1}-description`}>
+                              <Input
+                                id={`po-item-${index + 1}-description`}
+                                value={item.description}
+                                onChange={(event) =>
+                                  updateItemField(index, "description", event.currentTarget.value)
+                                }
+                              />
+                            </Field>
+                            <Field label="Quantity" htmlFor={`po-item-${index + 1}-quantity`}>
+                              <Input
+                                id={`po-item-${index + 1}-quantity`}
+                                inputMode="decimal"
+                                value={item.quantity}
+                                onChange={(event) =>
+                                  updateItemField(index, "quantity", event.currentTarget.value)
+                                }
+                              />
+                            </Field>
+                            <Field label="Unit (UOM)" htmlFor={`po-item-${index + 1}-unit`}>
+                              <Input
+                                id={`po-item-${index + 1}-unit`}
+                                value={item.unit}
+                                onChange={(event) =>
+                                  updateItemField(index, "unit", event.currentTarget.value)
+                                }
+                              />
+                            </Field>
+                            <Field label="Unit Price" htmlFor={`po-item-${index + 1}-unit-price`}>
+                              <Input
+                                id={`po-item-${index + 1}-unit-price`}
+                                inputMode="decimal"
+                                value={item.unit_price}
+                                onChange={(event) =>
+                                  updateItemField(index, "unit_price", event.currentTarget.value)
+                                }
+                              />
+                            </Field>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+              <Button
+                type="button"
+                onClick={continuePreparation}
+                disabled={busy || incompleteItems.length > 0}
+              >
+                {busy ? <Loader2 className="animate-spin" aria-hidden /> : <Check aria-hidden />}
+                Generate Document Data
+              </Button>
+            </div>
+          )}
+
+          {jsonText && summary && (
+            <div className="space-y-4 rounded-lg border border-emerald-600/30 bg-emerald-600/5 p-4">
+              <div className="flex items-start gap-3">
+                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" aria-hidden />
+                <div>
+                  <p className="font-semibold text-emerald-800">
+                    {DOC_LABEL[currentDoc.type]} data is ready
+                  </p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {summary.companyName || "Customer not identified"}
+                    {summary.poNumber ? ` · PO ${summary.poNumber}` : ""}
+                    {` · ${summary.itemCount} ${summary.itemCount === 1 ? "item" : "items"}`}
+                  </p>
+                </div>
+              </div>
+              {warnings.length > 0 && (
+                <Alert>
+                  <AlertCircle className="h-4 w-4" aria-hidden />
+                  <AlertTitle>Review extracted information</AlertTitle>
+                  <AlertDescription>
+                    <ul className="list-disc space-y-1 pl-4">
+                      {warnings.map((warning) => (
+                        <li key={warning}>{warning}</li>
+                      ))}
+                    </ul>
+                  </AlertDescription>
+                </Alert>
+              )}
+              {applied && (
+                <p role="status" className="text-sm font-medium text-emerald-800">
+                  PO data applied to the {DOC_LABEL[currentDoc.type].toLowerCase()}. Review the form
+                  and totals before saving.
+                </p>
+              )}
+              <Button type="button" onClick={applyToDocument} disabled={applied}>
+                <Check aria-hidden />
+                {applied
+                  ? `Applied to ${DOC_LABEL[currentDoc.type]}`
+                  : `Apply to ${DOC_LABEL[currentDoc.type]}`}
+              </Button>
+            </div>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

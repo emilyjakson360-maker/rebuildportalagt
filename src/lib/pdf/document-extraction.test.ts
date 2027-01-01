@@ -417,7 +417,7 @@ describe("local PDF document text extraction", () => {
         const outputCustomer = output["customer"] as Record<string, unknown>;
 
         expect(Object.keys(output)).toEqual(Object.keys(template));
-        expect(output["reference"]).toBe(type === "tax_invoice" ? "PO9728-0017340" : "");
+        expect(output["reference"]).toBe("PO9728-0017340");
         expect(JSON.stringify(output)).not.toContain("R-000099387");
         expect(outputCustomer).toMatchObject({
           company_name: "A G FACILITIES SOLUTIONS FOR BUILDING MAINTENANCE L.L.C",

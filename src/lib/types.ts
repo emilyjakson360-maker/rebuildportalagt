@@ -66,8 +66,6 @@ export interface DocumentRecord {
   terms: string; // quotation, one per line
   totals: Totals;
   source_id: string | null;
-  /** Saved Purchase Order this document was filled from (the PO itself is never edited). */
-  po_record_id?: string | null;
   created_at: string;
   updated_at: string;
 }
