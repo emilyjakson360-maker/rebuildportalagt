@@ -103,7 +103,8 @@ describe("Purchase Order PDF import in document creation", () => {
       expect(applyButton).toBeEnabled();
       expect(onApplyJson).not.toHaveBeenCalled();
       expect(importedDocuments).toHaveLength(0);
-      expect(screen.getByText(/PO PO9728-0017340 · 2 items/)).toBeInTheDocument();
+      expect(screen.getByText("PO PO9728-0017340")).toBeInTheDocument();
+      expect(screen.getByText("2 items")).toBeInTheDocument();
 
       fireEvent.click(applyButton);
 

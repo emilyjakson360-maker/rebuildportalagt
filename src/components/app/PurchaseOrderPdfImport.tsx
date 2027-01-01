@@ -6,6 +6,7 @@ import {
   FileText,
   Loader2,
   RotateCcw,
+  ShieldCheck,
   Upload,
 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -429,19 +430,45 @@ export function PurchaseOrderPdfImport({ currentDoc, settings, onApplyJson }: Pr
       }}
     >
       <DialogTrigger asChild>
-        <Button type="button" variant="outline" size="sm">
-          <FileText className="h-4 w-4" aria-hidden /> Import from PO PDF
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="border-primary/20 text-primary shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:bg-primary/5 hover:shadow-md"
+        >
+          <FileText className="h-4 w-4" aria-hidden />
+          Import from PO PDF
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Import from PO PDF</DialogTitle>
-          <DialogDescription>
-            Extract a Purchase Order locally and review the prepared document data before applying
-            it. The PDF stays in this browser.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="space-y-4">
+      <DialogContent className="grid max-h-[88vh] w-[calc(100vw-2rem)] max-w-xl grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden rounded-2xl border-primary/15 bg-background p-0 shadow-2xl shadow-slate-950/20 sm:rounded-2xl [&>button]:right-3 [&>button]:top-3 [&>button]:h-8 [&>button]:w-8 [&>button]:rounded-full [&>button]:bg-white/10 [&>button]:p-2 [&>button]:text-white/80 [&>button]:hover:bg-white/20 [&>button]:hover:text-white [&>button]:focus:ring-white/50">
+        <div className="relative overflow-hidden border-b border-white/10 bg-gradient-to-r from-slate-950 via-blue-950 to-blue-800 px-5 py-4 pr-14 text-white">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -right-8 -top-16 h-36 w-36 rounded-full border border-white/10"
+          />
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-brand-gradient"
+          />
+          <DialogHeader className="relative flex-row items-center gap-3 space-y-0 text-left">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white shadow-inner">
+              <FileText className="h-5 w-5" aria-hidden />
+            </span>
+            <div className="min-w-0 flex-1">
+              <DialogTitle className="text-base font-semibold tracking-tight text-white">
+                Import from PO PDF
+              </DialogTitle>
+              <DialogDescription className="mt-1 max-w-md text-xs leading-relaxed text-white/75">
+                Extract and review PO details. Your document stays in this browser.
+              </DialogDescription>
+            </div>
+            <span className="hidden shrink-0 items-center gap-1 rounded-full border border-white/15 bg-white/10 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-white/85 sm:inline-flex">
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
+              Local
+              </span>
+          </DialogHeader>
+        </div>
+        <div className="min-h-0 space-y-3 overflow-y-auto bg-slate-50/70 p-4 sm:p-5">
           <div
             role="region"
             aria-label="Purchase Order PDF drop zone"
@@ -452,14 +479,20 @@ export function PurchaseOrderPdfImport({ currentDoc, settings, onApplyJson }: Pr
             onDragLeave={() => setDragging(false)}
             onDrop={handleDrop}
             className={cn(
-              "flex min-h-36 flex-col items-center justify-center rounded-lg border-2 border-dashed px-4 py-6 text-center transition-colors",
-              dragging ? "border-primary bg-accent/60" : "border-border bg-surface/50",
+              "flex min-h-40 flex-col items-center justify-center rounded-xl border border-dashed px-4 py-5 text-center transition-all duration-200",
+              dragging
+                ? "border-blue-700 bg-blue-50 shadow-inner"
+                : "border-blue-200 bg-gradient-to-br from-white via-white to-blue-50/80 hover:border-blue-400 hover:shadow-sm",
               busy && "pointer-events-none opacity-70",
             )}
           >
-            <FileText className="mb-2 h-7 w-7 text-primary" aria-hidden />
-            <p className="font-medium">Drop a Purchase Order PDF here</p>
-            <p className="mt-1 text-sm text-muted-foreground">or choose a file from your device</p>
+            <span className="mb-2.5 flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-blue-950 to-blue-700 text-white shadow-md shadow-blue-950/15">
+              <FileText className="h-5 w-5" aria-hidden />
+            </span>
+            <p className="text-sm font-semibold tracking-tight text-slate-900">
+              Drop your Purchase Order PDF
+            </p>
+            <p className="mt-1 text-xs text-slate-500">PDF only · processed securely on this device</p>
             <input
               ref={inputRef}
               type="file"
@@ -474,8 +507,7 @@ export function PurchaseOrderPdfImport({ currentDoc, settings, onApplyJson }: Pr
             />
             <Button
               type="button"
-              variant="outline"
-              className="mt-3"
+              className="mt-3 h-9 rounded-lg bg-gradient-to-r from-blue-950 to-blue-800 px-4 text-xs font-semibold shadow-md shadow-blue-950/15 transition hover:-translate-y-0.5 hover:from-blue-900 hover:to-blue-700 hover:shadow-lg"
               disabled={busy}
               onClick={() => inputRef.current?.click()}
             >
@@ -484,21 +516,44 @@ export function PurchaseOrderPdfImport({ currentDoc, settings, onApplyJson }: Pr
           </div>
 
           {file && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-background px-3 py-2.5">
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium">{file.name}</p>
-                <p className="text-xs text-muted-foreground">{formatFileSize(file.size)}</p>
+            <div className="flex flex-col gap-3 rounded-xl border border-blue-100 bg-white p-3 shadow-sm sm:flex-row sm:items-center sm:px-3.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-900 ring-1 ring-blue-100">
+                <FileText className="h-4 w-4" aria-hidden />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-semibold text-slate-900">{file.name}</p>
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  PDF · {formatFileSize(file.size)}
+                </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button type="button" onClick={processPdf} disabled={busy || Boolean(jsonText)}>
+                <Button
+                  type="button"
+                  onClick={processPdf}
+                  disabled={busy || Boolean(jsonText)}
+                  className={cn(
+                    "h-9 min-w-32 rounded-lg bg-gradient-to-r from-blue-950 to-blue-800 px-3 text-xs font-semibold shadow-sm shadow-blue-950/15 transition hover:-translate-y-0.5 hover:from-blue-900 hover:to-blue-700",
+                    jsonText &&
+                      "border border-blue-200 bg-blue-50 text-blue-900 opacity-100 shadow-none hover:bg-blue-50",
+                  )}
+                >
                   {busy ? (
                     <Loader2 className="animate-spin" aria-hidden />
+                  ) : jsonText ? (
+                    <CheckCircle2 aria-hidden />
                   ) : (
                     <FileText aria-hidden />
                   )}
                   {busy ? "Processing…" : jsonText ? "PO data ready" : "Extract PO Data"}
                 </Button>
-                <Button type="button" variant="outline" onClick={reset} disabled={busy}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-9 rounded-lg border-slate-200 bg-white px-3 text-xs text-slate-600 hover:bg-slate-50"
+                  onClick={reset}
+                  disabled={busy}
+                >
                   <RotateCcw aria-hidden /> Reset
                 </Button>
               </div>
@@ -556,7 +611,7 @@ export function PurchaseOrderPdfImport({ currentDoc, settings, onApplyJson }: Pr
                 )}
               </div>
               <ol
-                className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5"
+                className="grid grid-cols-2 gap-2 sm:grid-cols-3"
                 aria-label="Processing stages"
               >
                 {STEPS.map((item, index) => {
@@ -683,45 +738,74 @@ export function PurchaseOrderPdfImport({ currentDoc, settings, onApplyJson }: Pr
           )}
 
           {jsonText && summary && (
-            <div className="space-y-4 rounded-lg border border-emerald-600/30 bg-emerald-600/5 p-4">
-              <div className="flex items-start gap-3">
-                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" aria-hidden />
-                <div>
-                  <p className="font-semibold text-emerald-800">
-                    {DOC_LABEL[currentDoc.type]} data is ready
-                  </p>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {summary.companyName || "Customer not identified"}
-                    {summary.poNumber ? ` · PO ${summary.poNumber}` : ""}
-                    {` · ${summary.itemCount} ${summary.itemCount === 1 ? "item" : "items"}`}
-                  </p>
+            <div className="relative overflow-hidden rounded-xl border border-blue-100 bg-gradient-to-br from-white via-white to-blue-50/80 p-3.5 shadow-sm">
+              <div
+                aria-hidden
+                className="pointer-events-none absolute -right-8 -top-10 h-24 w-24 rounded-full border border-blue-100"
+              />
+              <div className="relative space-y-3">
+                <div className="flex items-start gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-blue-950 to-blue-700 text-white shadow-sm">
+                    <CheckCircle2 className="h-4 w-4" aria-hidden />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-semibold text-blue-950">
+                        {DOC_LABEL[currentDoc.type]} data is ready
+                      </p>
+                      <span className="rounded-full border border-blue-100 bg-blue-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-blue-800">
+                        Ready to apply
+                      </span>
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                      <span className="max-w-full truncate rounded-md border border-slate-200 bg-white/80 px-2 py-1 font-medium text-slate-700">
+                        {summary.companyName || "Customer not identified"}
+                      </span>
+                      {summary.poNumber && (
+                        <span className="rounded-md border border-blue-100 bg-blue-50 px-2 py-1 font-medium text-blue-900">
+                          PO {summary.poNumber}
+                        </span>
+                      )}
+                      <span className="rounded-md border border-slate-200 bg-white/80 px-2 py-1 font-medium text-slate-600">
+                        {summary.itemCount} {summary.itemCount === 1 ? "item" : "items"}
+                      </span>
+                    </div>
+                  </div>
                 </div>
+                {warnings.length > 0 && (
+                  <Alert>
+                    <AlertCircle className="h-4 w-4" aria-hidden />
+                    <AlertTitle>Review extracted information</AlertTitle>
+                    <AlertDescription>
+                      <ul className="list-disc space-y-1 pl-4">
+                        {warnings.map((warning) => (
+                          <li key={warning}>{warning}</li>
+                        ))}
+                      </ul>
+                    </AlertDescription>
+                  </Alert>
+                )}
+                {applied && (
+                  <p
+                    role="status"
+                    className="rounded-lg border border-blue-100 bg-white/80 px-3 py-2 text-xs font-medium text-blue-900"
+                  >
+                    PO data applied to the {DOC_LABEL[currentDoc.type].toLowerCase()}. Review the
+                    form and totals before saving.
+                  </p>
+                )}
+                <Button
+                  type="button"
+                  onClick={applyToDocument}
+                  disabled={applied}
+                  className="h-9 w-full rounded-lg bg-gradient-to-r from-blue-950 to-blue-800 text-xs font-semibold shadow-md shadow-blue-950/15 transition hover:-translate-y-0.5 hover:from-blue-900 hover:to-blue-700 hover:shadow-lg"
+                >
+                  <Check aria-hidden />
+                  {applied
+                    ? `Applied to ${DOC_LABEL[currentDoc.type]}`
+                    : `Apply to ${DOC_LABEL[currentDoc.type]}`}
+                </Button>
               </div>
-              {warnings.length > 0 && (
-                <Alert>
-                  <AlertCircle className="h-4 w-4" aria-hidden />
-                  <AlertTitle>Review extracted information</AlertTitle>
-                  <AlertDescription>
-                    <ul className="list-disc space-y-1 pl-4">
-                      {warnings.map((warning) => (
-                        <li key={warning}>{warning}</li>
-                      ))}
-                    </ul>
-                  </AlertDescription>
-                </Alert>
-              )}
-              {applied && (
-                <p role="status" className="text-sm font-medium text-emerald-800">
-                  PO data applied to the {DOC_LABEL[currentDoc.type].toLowerCase()}. Review the form
-                  and totals before saving.
-                </p>
-              )}
-              <Button type="button" onClick={applyToDocument} disabled={applied}>
-                <Check aria-hidden />
-                {applied
-                  ? `Applied to ${DOC_LABEL[currentDoc.type]}`
-                  : `Apply to ${DOC_LABEL[currentDoc.type]}`}
-              </Button>
             </div>
           )}
         </div>
