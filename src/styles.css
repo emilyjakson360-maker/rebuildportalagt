@@ -237,7 +237,7 @@
 }
 
 .splash-screen {
-  background: var(--brand);
+  background: var(--gradient-hero);
 }
 
 .splash-particle {
@@ -254,12 +254,27 @@
 }
 
 .splash-spinner {
-  border: 4px solid transparent;
-  border-top-color: var(--primary);
-  border-right-color: var(--brand);
-  border-bottom-color: oklch(0.31 0.09 263 / 0.18);
-  animation: splash-spin 1.8s linear infinite;
-  filter: drop-shadow(0 3px 8px oklch(0.31 0.09 263 / 0.15));
+  border: 1px solid oklch(1 0 0 / 0.12);
+  background: conic-gradient(
+    from -45deg,
+    transparent 0deg,
+    transparent 205deg,
+    oklch(0.78 0.16 70 / 0.18) 245deg,
+    var(--brand) 292deg,
+    oklch(1 0.12 90) 322deg,
+    var(--brand) 344deg,
+    transparent 360deg
+  );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+  animation: splash-spin 2.1s linear infinite;
+  transform-origin: center;
+  will-change: transform;
+  filter: drop-shadow(0 0 9px oklch(0.85 0.165 85 / 0.35));
+}
+
+.splash-logo-glow {
+  background: radial-gradient(circle, oklch(0.85 0.165 85 / 0.13), transparent 72%);
 }
 
 .splash-loading-dot {
@@ -303,9 +318,12 @@
 
 @media (prefers-reduced-motion: reduce) {
   .splash-particle,
-  .splash-spinner,
   .splash-loading-dot {
     animation: none;
+  }
+
+  .splash-spinner {
+    animation-duration: 2.8s;
   }
 }
 

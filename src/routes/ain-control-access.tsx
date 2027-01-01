@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { AccountForm, useAccount } from "@/components/app/AccountControls";
-import { AccessStatusCard, AuthShell, Splash } from "@/components/app/AccessGate";
+import { AccessStatusCard, AuthShell, Splash, useMinimumSplash } from "@/components/app/AccessGate";
 import { PageHeader } from "@/components/app/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -30,7 +30,8 @@ export const Route = createFileRoute("/ain-control-access")({
 
 function OwnerAccessPage() {
   const { user, access, accessLoading, accessError } = useAccount();
-  if (accessLoading) return <Splash />;
+  const showSplash = useMinimumSplash(accessLoading);
+  if (showSplash) return <Splash />;
   if (!user) {
     return (
       <AuthShell>

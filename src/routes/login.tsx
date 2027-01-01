@@ -1,6 +1,6 @@
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { AccountForm, useAccount } from "@/components/app/AccountControls";
-import { AccessStatusCard, AuthShell, Splash } from "@/components/app/AccessGate";
+import { AccessStatusCard, AuthShell, Splash, useMinimumSplash } from "@/components/app/AccessGate";
 
 export const Route = createFileRoute("/login")({
   ssr: false,
@@ -14,7 +14,8 @@ export const Route = createFileRoute("/login")({
 function LoginPage() {
   const { mode } = Route.useSearch();
   const { user, loading, access } = useAccount();
-  if (loading) return <Splash />;
+  const showSplash = useMinimumSplash(loading);
+  if (showSplash) return <Splash />;
   if (mode !== "recover" && user && access?.status === "approved")
     return <Navigate to="/" replace />;
   if (mode !== "recover" && user)
